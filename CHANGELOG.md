@@ -1,11 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- The now-playing screen is gone from the gallery, the docs and `llms.txt`, with `examples/playing_screen.py`
-  and its cookbook recipe: no app used it. `tools/bench.py` still draws it as the `playing` load, so old numbers
-  still compare.
-
 ## 0.6.0 (December 2026)
 
 - **Native core** (`brick_ui.native`, [docs/native.md](docs/native.md)): the looks' pixel work in C, one small
@@ -20,6 +14,15 @@
 - One thread by default; the Pacer tells the native core when a moving frame was late, and only then does it use
   two (the Brick's cores share one clock, so more threads cost battery).
 - `tools/sync.py` copies the native core's source and libraries into an app's pinned copy.
+
+## 0.5.1 (December 2026)
+
+- Dot-matrix item cards: name, maker, chips, what it does, count and link are each a dot clear of the next. The
+  card used plain steps (14 and 21 px letters), and the dot letters (35 and 25 px) ran into each other (FM-1's
+  Discover screen).
+- The now-playing screen is gone from the gallery, the docs and `llms.txt`, with `examples/playing_screen.py`
+  and its cookbook recipe: no app used it. `tools/bench.py` still draws it as the `playing` load, so old numbers
+  still compare.
 
 ## 0.5.0 (December 2026)
 
