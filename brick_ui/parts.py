@@ -13,8 +13,8 @@ import pygame
 
 from .painter import Painter
 from .pictures import big_number, big_number_width, pictogram
-from .style import (AMBER, BG, BIG_ROW, BOTTOM, CHIP_GAP, CHIP_H, CHIP_PAD, DIM, GREEN, H, INK, LABEL_W, LEFT, LINE,
-                    MENU_ROW, MENU_W, RIGHT, ROW, TOP, W, dim, setting_step)
+from .style import (AMBER, BG, BIG_ROW, BOTTOM, CHIP_GAP, CHIP_H, CHIP_PAD, DIM, FOOT_RULE, GREEN, H, INK, LABEL_W,
+                    LEFT, LINE, MENU_ROW, MENU_W, RIGHT, ROW, TOP, W, dim, setting_step)
 
 
 # ---------------------------------------------------------------------------------- text blocks ---
@@ -67,7 +67,22 @@ def more_note(p: Painter, above: int, below: int, y: int = BOTTOM - 14, x: int =
     """"3 more above, 2 more below" when a list does not fit."""
     words = [w for w in ("%d more above" % above if above else "", "%d more below" % below if below else "") if w]
     if words:
-        p.text(x, y, ", ".join(words), p.small, DIM)
+        p.text(x, clear_of_foot(p, y, p.small), ", ".join(words), p.small, DIM)
+
+
+def line_step(p: Painter, font, step: int) -> int:
+    """step px between lines of text, or on a dot grid at least the letters' height and a dot (dot-matrix
+    letters are taller, so lines a plain step apart would touch)."""
+    n = p.look.snap
+    return step if n <= 1 else max(step, p.letters(font).get_height() + n)
+
+
+def clear_of_foot(p: Painter, y: int, font) -> int:
+    """y, moved up if need be so text there ends a dot clear of the hints' rule (dot-matrix letters are taller)."""
+    n = p.look.snap
+    if n <= 1:
+        return y
+    return min(y, FOOT_RULE - 2 * n - p.letters(font).get_height())
 
 
 # ---------------------------------------------------------------------------------------- lists ---
@@ -105,6 +120,7 @@ def list_rows(p: Painter, rows: list[Row], sel: int, top: int = TOP, bottom: int
             room -= p.text(right_edge, y + 15, row.right, p.small, AMBER if on else row.right_colour,
                            right=True) + 20
         if on:
+            p.chosen((LEFT - 10, y + 4, right_edge - LEFT + 20, (BIG_ROW if row.sub else ROW) - 4), AMBER, 0)
             p.text(LEFT, y + 12, ">", p.body, AMBER)
         p.text(LEFT + 34, y + 12, p.fit(row.label, room), p.body, AMBER if on else row.colour)
         if on and row.sub:
@@ -126,6 +142,7 @@ def settings(p: Painter, rows, cursor: int, top: int = TOP) -> None:
         on = i == cursor
         y = top + i * step
         if on:
+            p.chosen((LEFT - 10, y - 8, RIGHT - LEFT + 20, p.letters(p.big).get_height() + 16), AMBER, 0)
             p.text(LEFT, y, ">", p.big, AMBER)
         p.text(LEFT + 44, y, name, p.big, AMBER if on else INK)
         p.text(RIGHT, y, value, p.big, DIM if value in OFF_WORDS else AMBER, right=True)
@@ -145,6 +162,7 @@ def menu(p: Painter, title: str, rows, sel: int) -> pygame.Rect:
     for i, (label, value) in enumerate(rows):
         on = i == sel
         if on:
+            p.chosen((box.x + 20, y - 8, box.w - 40, p.letters(p.big).get_height() + 16), AMBER, 0)
             p.text(box.x + 32, y, ">", p.big, AMBER)
         p.text(box.x + 72, y, label, p.big, AMBER if on else INK)
         p.text(box.right - 32, y, value, p.big, DIM if value in OFF_WORDS + ("all",) else AMBER, right=True)
@@ -201,7 +219,14 @@ def draw_chips(p: Painter, x: int, y: int, right: int, chips) -> int:
         w = chip_width(p, chip)
         if x + w > right:
             break
-        if chip.filled:
+        dot = p.look.snap
+        if dot > 1:  # on a dot grid the letters are taller than a chip: a bar a dot round them, or the word alone
+            if chip.filled:
+                p.rect(chip.colour, (x, y, w, p.letters(p.small).get_height() + 2 * dot))
+                p.text(x + CHIP_PAD, y + dot, chip.word, p.small, BG)
+            else:  # no room for an edge a dot clear of the letters
+                p.text(x + CHIP_PAD, y + dot, chip.word, p.small, chip.colour)
+        elif chip.filled:
             p.rect(chip.colour, (x, y, w, CHIP_H))
             p.text(x + CHIP_PAD, y + 5, chip.word, p.small, BG)
         else:
@@ -257,7 +282,7 @@ def item_row(p: Painter, item: Item, y: int, on: bool) -> int:
     right. The chosen one is edged in amber and grows to say what it does and its link. Returns its height."""
     h = ROW_OPEN if on else ROW_SHUT
     if on:
-        p.rect(AMBER, (LEFT - 6, y, RIGHT - LEFT + 12, h - 8), 2)
+        p.chosen((LEFT - 6, y, RIGHT - LEFT + 12, h - 8), AMBER, 2, bar=False)
     thumb(p, item, pygame.Rect(LEFT + 4, y + 6, THUMB_W, THUMB_H))
     sx = LEFT + THUMB_W + 18
     p.rect(item.colour, (sx, y + 6, 4, THUMB_H))
@@ -279,9 +304,10 @@ def item_row(p: Painter, item: Item, y: int, on: bool) -> int:
             p.text(RIGHT - 4, y + 62, item.trend, p.small, GREEN, right=True)
     if on:
         for i, line in enumerate(p.lines_cut(item.what, RIGHT - x - 10, p.small, 2)):
-            p.text(x, y + 106 + i * 24, line, p.small, INK)
+            p.text(x, y + 106 + i * line_step(p, p.small, 24), line, p.small, INK)
         if item.link:
-            p.text(x, y + 156, p.fit(item.link, RIGHT - x - 10, p.small), p.small, DIM)
+            p.text(x, y + 106 + 2 * line_step(p, p.small, 25), p.fit(item.link, RIGHT - x - 10, p.small), p.small,
+                   DIM)
     return h
 
 
@@ -313,7 +339,10 @@ def item_rows(p: Painter, items: list[Item], sel: int, top: int = TOP, bottom: i
 def item_card(p: Painter, item: Item, box: pygame.Rect, on: bool) -> None:
     """One item as a card: picture, a colour bar, name, maker, chips, as much of what it does as fits, count and
     link at the foot. The chosen card has a 3 px amber edge, the others 2 px LINE."""
-    p.rect(AMBER if on else LINE, box, 3 if on else 2)
+    if on:
+        p.chosen(box, AMBER, 3, rest=LINE, bar=False)
+    else:
+        p.rect(LINE, box, 2)
     pic = pygame.Rect(box.x + 12, box.y + 12, box.w - 24, min(236, box.h // 2))
     thumb(p, item, pic)
     p.rect(item.colour, (pic.x, pic.bottom + 6, pic.w, 4))
@@ -325,15 +354,21 @@ def item_card(p: Painter, item: Item, box: pygame.Rect, on: bool) -> None:
         p.text(x, y + 36, p.fit(star + "by " + (item.by or "?"), w_all, p.small), p.small, AMBER if star else DIM)
     draw_chips(p, x, y + 62, x + w_all, item.chips)
     ty = y + 100
-    for line in p.lines_cut(item.what, w_all, p.small, max(0, (box.bottom - 72 - ty) // 24)):
+    step = line_step(p, p.small, 24)
+    for line in p.lines_cut(item.what, w_all, p.small, max(0, (box.bottom - 72 - ty) // step)):
         p.text(x, ty, line, p.small, INK if on else DIM)
-        ty += 24
+        ty += step
+    link_y, count_y = box.bottom - 34, box.bottom - 60
+    n = p.look.snap
+    if n > 1:  # a dot clear of the card's edge (dot-matrix letters are taller)
+        link_y = min(link_y, box.bottom - 2 * n - p.letters(p.small).get_height())
+        count_y = min(count_y, link_y - 26)
     if item.count:
-        w = p.text(x, box.bottom - 60, item.count + " " + item.count_word, p.small, INK)
-        if item.trend:
-            p.text(x + w + 16, box.bottom - 60, item.trend, p.small, GREEN)
+        w = p.text(x, count_y, p.fit(item.count + " " + item.count_word, w_all, p.small), p.small, INK)
+        if item.trend and w + 16 + p.width(item.trend, p.small) <= w_all:
+            p.text(x + w + 16, count_y, item.trend, p.small, GREEN)
     if item.link:
-        p.text(x, box.bottom - 34, p.fit(item.link, w_all, p.small), p.small, DIM)
+        p.text(x, link_y, p.fit(item.link, w_all, p.small), p.small, DIM)
 
 
 def item_cards(p: Painter, items: list[Item], sel: int, cols: int = 2, rows: int = 1, top: int = TOP,
@@ -356,7 +391,8 @@ def item_cards(p: Painter, items: list[Item], sel: int, cols: int = 2, rows: int
         box = pygame.Rect(LEFT + (k % cols) * (cw + gap), top + (k // cols) * ch, cw, ch - 8)
         item_card(p, items[i - first], box, i == sel)
     pages = (n + per - 1) // per
-    p.text(RIGHT, bottom - 14, "%d of %d" % (page // per + 1, pages), p.small, DIM, right=True)
+    p.text(RIGHT, clear_of_foot(p, bottom - 14, p.small), "%d of %d" % (page // per + 1, pages), p.small, DIM,
+           right=True)
 
 
 # ------------------------------------------------------------------------------------ first screen ---
@@ -387,12 +423,15 @@ def home(p: Painter, tiles: list[Tile], sel: int, t: float = 0.0, cols: int = 3,
     rows = max(1, -(-len(tiles) // cols))
     step = (strip - 10 - TOP) // len(tiles)
     list_w = max(p.width(i.label, p.big) for i in tiles) + 36
+    th, dot = p.letters(p.big).get_height(), p.look.snap
     for n, tile in enumerate(tiles):
         on = n == sel
         y = TOP + n * step
-        if on:
-            p.rect(tile.colour, (LEFT - 2, y + 2, list_w, step - 4), 2)
-        p.text(LEFT + 14, y + (step - 28) // 2, tile.label, p.big, tile.colour if on else DIM)
+        ty = y + (step - th) // 2
+        if on:  # an edge round the row, or on a dot grid a bar a dot round the letters
+            p.chosen((LEFT - 2, y + 2, list_w, step - 4) if dot <= 1 else
+                     (LEFT + 14 - 2 * dot, ty - dot, list_w - 12 + 2 * dot, th + 2 * dot), tile.colour, 2)
+        p.text(LEFT + 14, ty, tile.label, p.big, tile.colour if on else DIM)
     gx = LEFT + list_w + 30
     tw = (RIGHT - gx) // cols
     th = (strip - 10 - TOP) // rows

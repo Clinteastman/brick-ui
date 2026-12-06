@@ -53,6 +53,8 @@ class Painter:
         self.moving = False  # changed="auto": the last frame changed so much it was finished whole, keeping nothing
         self._left_as_drawn = False  # the last frame was skipped by "auto": s holds the frame as drawn, unfinished
         self._live = []  # (picture, where) of each live picture on top in the last "auto" frame
+        self._marks: list = []  # (rect, dark) of each chosen() mark this frame that changes the text inside it
+        self.trace = None  # a list to record text and edges in (tests: no edge near text on a dot grid)
         self._show_next = False
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
 
@@ -70,8 +72,8 @@ class Painter:
         return self.look.colour(colour)
 
     # ---- text
-    def render(self, text: str, font: Letters, colour) -> pygame.Surface:
-        shown = self.c(colour)
+    def render(self, text: str, font: Letters, colour, shown=None) -> pygame.Surface:
+        shown = self.c(colour) if shown is None else shown
         key = (text, font.scale, getattr(font, "grid", 1), shown)
         surf = self._text.get(key)
         if surf is None:
@@ -96,8 +98,42 @@ class Painter:
         snap = self.look.snap
         if snap > 1:  # on the dot grid, so each letter pixel lands on dots
             x, y = round(x / snap) * snap, round(y / snap) * snap
+        if self._marks:
+            at = pygame.Rect((x, y), surf.get_size())
+            for rect, dark in self._marks:
+                if rect.contains(at):
+                    shown = self.look.marked(self.c(colour), dark)
+                    if shown != self.c(colour):
+                        surf = self.render(text, font, colour, shown)
+                    break
+        if self.trace is not None:
+            self.trace.append(("text", pygame.Rect((x, y), surf.get_size()), text))
         self.s.blit(surf, (x, y))
         return surf.get_width()
+
+    # ---- the chosen row, item or key
+    def chosen(self, rect, colour=AMBER, width: int = 2, rest=None, bar: bool = True) -> None:
+        """Marks the chosen row, item or key: in most looks an edge in colour, width px (none with width 0). Draw
+        it before what goes inside.
+
+        The dot-matrix look draws no edge there (on the Brick it covered letters): its text inside rect lights fully
+        and the rest stays a step dimmer (mark "bright"), or rect is a lit bar with the text in dark dots (mark
+        "inverse"; bar=False for big parts with pictures, which stay "bright"). rest: the edge the parts not chosen
+        get (a key's LINE box), drawn round this one too when the look draws no edge of its own."""
+        rect = pygame.Rect(rect)
+        mark = self.look.mark
+        if mark == "box":
+            if width > 0:
+                self.rect(colour, rect, width)
+            return
+        if mark == "inverse" and bar:
+            rect = self._snapped(rect)
+            self.s.fill(self.look.marked(self.c(INK), False), rect)  # fully lit
+            self._marks.append((rect, True))
+            return
+        if rest is not None:
+            self.rect(rest, rect, 2)
+        self._marks.append((self._snapped(rect), False))
 
     def width(self, text: str, font: Letters | int | None = None) -> int:
         font = self.letters(font)
@@ -153,19 +189,30 @@ class Painter:
     # On a dot grid (look.snap > 1) lines, boxes and rings are drawn as whole dots, as a dot-matrix display would:
     # the look takes one pixel from the middle of each dot, so a thin line between dots would show only in places.
     def fill(self, colour=BG) -> None:
+        self._marks.clear()
         self.s.fill(self.c(colour))
 
     def rect(self, colour, rect, width: int = 0) -> None:
-        rect = pygame.Rect(rect)
-        n = self.look.snap
-        if n > 1:
-            x0, y0 = round(rect.x / n) * n, round(rect.y / n) * n
-            x1, y1 = max(x0 + n, round(rect.right / n) * n), max(y0 + n, round(rect.bottom / n) * n)
-            rect = pygame.Rect(x0, y0, x1 - x0, y1 - y0)
-            width = self._thick(width) * n if width > 0 else 0
+        rect = self._snapped(pygame.Rect(rect))
+        if self.look.snap > 1 and width > 0:
+            width = self._thick(width) * self.look.snap
+        if self.trace is not None:
+            self.trace.append(("edge", rect, width) if width > 0 else ("fill", rect))
         pygame.draw.rect(self.s, self.c(colour), rect, width)
 
+    def _snapped(self, rect: pygame.Rect) -> pygame.Rect:
+        """rect on whole dots, on a dot grid (at least one dot each way); as it is otherwise."""
+        n = self.look.snap
+        if n <= 1:
+            return rect
+        x0, y0 = round(rect.x / n) * n, round(rect.y / n) * n
+        x1, y1 = max(x0 + n, round(rect.right / n) * n), max(y0 + n, round(rect.bottom / n) * n)
+        return pygame.Rect(x0, y0, x1 - x0, y1 - y0)
+
     def line(self, colour, a, b, width: int = 2) -> None:
+        if self.trace is not None and (a[0] == b[0] or a[1] == b[1]):  # a rule or a box's side
+            self.trace.append(("edge", pygame.Rect(min(a[0], b[0]), min(a[1], b[1]), abs(b[0] - a[0]) + 1,
+                                                   abs(b[1] - a[1]) + 1), width))
         if self.look.snap > 1:
             self._dot_line(self.c(colour), a, b, self._thick(width))
             return
@@ -269,6 +316,7 @@ class Painter:
             thing.soft(self.s)
         self.over.clear()
         self.kept.clear()
+        self._marks.clear()
         shade = pygame.Surface(self.s.get_size(), pygame.SRCALPHA)
         shade.fill((0, 0, 0, SHADE_ALPHA))
         self.s.blit(shade, (0, 0))
@@ -398,6 +446,7 @@ class Painter:
         the last one (in bands of 16 rows). Nothing changed: no finish, and finish() returns False (nothing to
         show). The first frame, and the first after a new look, COLOUR or DIMMER, is finished whole. Returns True
         when there is a frame to show."""
+        self._marks.clear()
         if isinstance(changed, str):
             if changed != "auto":
                 raise ValueError("changed is None, a list of rects or \"auto\", not %r" % changed)

@@ -1,0 +1,99 @@
+"""The chosen thing in dot-matrix: no edge round it (on the Brick an edge covered letters), and no edge or rule is
+ever drawn within one dot of text, on any gallery screen, with either mark."""
+
+import sys
+from pathlib import Path
+
+import pygame
+import pytest
+
+from brick_ui import Painter, looks
+from brick_ui.looks import dotmatrix as dm
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import gallery  # noqa: E402
+
+W, H = 1024, 768
+
+
+def sides(rect, width):
+    """The four bands an edge of width px round rect lights (a rule is one band)."""
+    if rect.w <= width or rect.h <= width:
+        return [rect]
+    return [pygame.Rect(rect.x, rect.y, rect.w, width), pygame.Rect(rect.x, rect.bottom - width, rect.w, width),
+            pygame.Rect(rect.x, rect.y, width, rect.h), pygame.Rect(rect.right - width, rect.y, width, rect.h)]
+
+
+def too_close(trace, n):
+    """(text, edge) pairs where an edge comes within one dot (n px) of text: no whole unlit dot between them."""
+    texts, edges = [], []
+    for kind, rect, *rest in trace:
+        if kind == "fill":  # a box over the screen hides what was drawn under it
+            texts = [(r, t) for r, t in texts if not rect.colliderect(r)]
+            edges = [e for e in edges if not rect.contains(e[0])]
+        elif kind == "text":
+            texts.append((rect, rest[0]))
+        else:
+            edges.append((rect, rest[0]))
+    out = []
+    for rect, width in edges:
+        w = max(n, -(-width // n) * n)
+        for band in sides(rect, w):
+            for r, t in texts:
+                if band.colliderect(r.inflate(2 * n - 2, 2 * n - 2)):
+                    out.append((t, tuple(rect)))
+    return out
+
+
+@pytest.mark.parametrize("mark", dm.MARKS)
+@pytest.mark.parametrize("scene", sorted(gallery.SCENES))
+def test_no_edge_within_a_dot_of_text(scene, mark):
+    look = dm.DotMatrix(mark=mark)
+    p = Painter(pygame.Surface((W, H)), look)
+    p.trace = []
+    p.fill()
+    gallery.SCENES[scene](p)
+    assert too_close(p.trace, look.snap) == []
+
+
+def shown_level(s, rect):
+    """The brightest grey in rect of a frame as drawn (dot-matrix draws grey levels)."""
+    return max(s.get_at((x, y))[0] for x in range(rect.x, rect.right) for y in range(rect.y, rect.bottom))
+
+
+def test_bright_lights_the_chosen_text_fully_and_draws_no_edge():
+    s = pygame.Surface((W, H))
+    p = Painter(s, dm.DotMatrix())
+    p.trace = []
+    p.fill()
+    p.chosen((40, 100, 400, 50), (255, 150, 30), 2)
+    p.text(60, 110, "CHOSEN", 3, (242, 242, 242))
+    p.text(60, 210, "OTHER", 3, (242, 242, 242))
+    p.text(60, 310, "DIM", 3, (140, 140, 140))
+    assert not [e for e in p.trace if e[0] == "edge"]
+    chosen, other, dim = (shown_level(s, pygame.Rect(60, y, 200, 30)) for y in (110, 210, 310))
+    assert chosen == 255 and dim < other < chosen
+
+
+def test_inverse_is_a_lit_bar_with_dark_letters():
+    s = pygame.Surface((W, H))
+    p = Painter(s, dm.DotMatrix(mark="inverse"))
+    p.fill()
+    p.chosen((40, 100, 400, 50), (255, 150, 30), 2)
+    w = p.text(60, 110, "CHOSEN", 3, (242, 242, 242))
+    assert s.get_at((45, 105))[:3] == (255, 255, 255)  # the bar
+    letters = [s.get_at((x, y))[0] for x in range(60, 60 + w) for y in range(110, 135)]
+    assert 0 in letters and 255 in letters  # dark letters on it
+
+
+def test_other_looks_keep_the_edge():
+    for name in ("plain", "vfd"):
+        p = Painter(pygame.Surface((W, H)), looks.make(name))
+        p.trace = []
+        p.chosen((40, 100, 400, 50), (255, 150, 30), 2)
+        assert [e for e in p.trace if e[0] == "edge"]
+
+
+def test_only_the_agreed_marks():
+    with pytest.raises(ValueError):
+        dm.DotMatrix(mark="box")

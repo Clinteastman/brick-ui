@@ -17,7 +17,15 @@
   a whole frame went from 1.0 to 0.6 ms (median); Brick numbers to follow.
 - Partial frames work with a screen that is not whole dots: `Look.partial_ok(w, h)`.
 - GPU: the dot-matrix finish takes the dots by nearest pixels, as the CPU does.
-
+- **The chosen thing without an edge** (Chris on the Brick: the edge round FM-1's chosen menu item covered letters).
+  `Painter.chosen()` marks the chosen row, item or key; `parts` (home, list rows, settings, menu, item rows and
+  cards) and the keyboard use it. Plain and VFD draw the edge as before. Dot-matrix draws none: three steps of
+  text (chosen and the accent fully lit, white text 80%, dim text 60%) and the chosen text lights fully (mark
+  `"bright"`, the default), or `DotMatrix(mark="inverse")`: a lit bar with the text in dark dots. No edge or rule
+  comes within a dot of text on any gallery screen (a test checks): chips on a dot grid lose their edge (outlined)
+  or grow a dot round the word (filled, whose letters were cut before), notes move a dot clear of the hints' rule,
+  and a card's foot a dot clear of its edge. Lines of small text in cards, open item rows and the keyboard's
+  results are a dot apart on a dot grid (`parts.line_step`); they touched before.
 ## 0.4.4 (December 2026)
 
 - **`changed="auto"` gives up sooner on moving frames**: once the band checksums show that more than half the frame

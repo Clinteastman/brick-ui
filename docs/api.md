@@ -58,6 +58,14 @@ Shapes (every colour goes through the look):
 - `box(rect, edge=AMBER)`: a black box with a 2 px edge.
 - `darken()`: darkens everything drawn so far, for a box over the screen. Waiting colour pictures go into the frame
   first, behind the shade.
+- `chosen(rect, colour=AMBER, width=2, rest=None, bar=True)`: marks the chosen row, item or key; draw it before
+  what goes inside. Most looks draw an edge in `colour`, `width` px (none with 0). The dot-matrix look draws no edge
+  there (on the Brick it covered letters): with `look.mark` `"bright"` text inside lights fully and the rest of the
+  screen's text stays a step dimmer; with `"inverse"` rect is a lit bar with the text in dark dots (`bar=False`
+  for big parts with pictures, which stay bright). `rest`: the edge the others get (a key's `LINE` box), drawn
+  round this one too where the look draws no edge. `p.chosen((x, y, w, h), AMBER, 2, rest=LINE)`
+- `trace`: None, or a list the Painter adds `("text", rect, text)`, `("edge", rect, width)` and `("fill", rect)`
+  to as it draws (tests use it to check no edge comes within a dot of text).
 
 Pictures:
 
@@ -381,7 +389,10 @@ Chips, items, cards:
 
 - `Chip(word, colour=DIM, filled=False)` (dataclass). `chip_width(p, chip)`.
 - `draw_chips(p, x, y, right, chips)`: chips (or `(word, colour, filled)` tuples) in a row up to `right`. Returns
-  how many were drawn.
+  how many were drawn. On a dot grid a filled chip is a bar a dot round its word and an outlined one is its word
+  alone (no room for an edge a dot clear of the letters).
+- `line_step(p, font, step)`: step px between lines, or on a dot grid at least the letters' height and a dot.
+- `clear_of_foot(p, y, font)`: y, moved up on a dot grid so text there ends a dot clear of the hints' rule.
 - `Item(name, colour=INK, version="", by="", chips=[], what="", link="", count="", count_word="installs",
   trend="", picture=None, faded=False, starred=False)` (dataclass).
 - `thumb(p, item, box)`: the item's picture, or its name on a dark field of its colour.
@@ -623,6 +634,8 @@ You do not call these from an app. They are listed for people working on a look.
 - `ROLES`: the house colours checked for contrast (text, dim text, accent, rule). `NEEDS`: the least each needs.
 - `TEXT_FROM`: colours this bright or brighter count as text and are kept readable.
 - `WCAG_FLARE`, `DARK_FLARE`: the room light used for contrast at the top DIMMER step and below it.
+- `mark` (a `Look` attribute): how `Painter.chosen()` marks the chosen thing, `"box"` (an edge) but in dot-matrix.
+  `marked(shown, dark)` (a `Look` method): a colour as drawn for text inside such a mark (dark: on a lit bar).
 - `partial_ok(w, h)` (a `Look` method): whether a partial finish can work on a frame this size (by default only when it is
   whole `GRID` cells; the dot-matrix look always can, as the edge past its last dot is gap).
 
@@ -642,8 +655,8 @@ You do not call these from an app. They are listed for people working on a look.
 
 ### brick_ui.looks.dotmatrix
 
-- `DotMatrix(dimmer, colour, pitch=PITCH)`: the dot-matrix look, one dot every `pitch` px (4, 5 or 6; 5 is the
-  agreed one). Adds `pitch`, `bright()` (the backlight at this DIMMER step, raised to keep contrast),
+- `DotMatrix(dimmer, colour, pitch=PITCH, mark=None)`: the dot-matrix look, one dot every `pitch` px (4, 5 or 6;
+  5 is the agreed one). `mark`: `"bright"` (the default) or `"inverse"`, see `Painter.chosen()`. Adds `pitch`, `bright()` (the backlight at this DIMMER step, raised to keep contrast),
   `dot(level, f=None)` (the colour of a dot lit this much), `grid(size)` (dots across and down) and `area()` (the
   px the dots cover; the rest is gap).
 - `dot_level(rgb)`: how lit the dots for a colour are, 0 to 1.
@@ -654,4 +667,5 @@ You do not call these from an app. They are listed for people working on a look.
   made once.
 - `backlight(w, h)`: the backlight, brightest in the middle. `mid(colour)`: a colour in the middle of it.
 - Tuning constants: `PITCH` (5 px a dot), `PITCHES`, `DOT_SIZE` (px lit of each dot, by pitch), `CORNER`,
-  `BACKLIGHT_MID`, `BACKLIGHT_EDGE`, `TEXT_MAX`, `DIM_FLOOR`, `LIFT_FROM`.
+  `BACKLIGHT_MID`, `BACKLIGHT_EDGE`, `TEXT_MAX` (white text 80% lit), `DIM_FLOOR` (dim text at least 60%),
+  `LIFT_FROM`, `MARKS`.

@@ -10,6 +10,7 @@ and cancel do.
 
 from __future__ import annotations
 
+from . import parts
 from .painter import Painter
 from .style import AMBER, DIM, INK, LEFT, LINE, RIGHT, TOP, W
 
@@ -106,11 +107,14 @@ def draw_keyboard(p: Painter, kb: KeyboardState, preview: list[str] | None = Non
             y = y0 + r * (KEY_H + KEY_GAP)
             w = span * KEY_W + (span - 1) * KEY_GAP
             chosen = r == kb.row and col <= kb.col < col + span
-            p.rect(AMBER if chosen else LINE, (x, y, w, KEY_H), 2)
+            if chosen:
+                p.chosen((x, y, w, KEY_H), AMBER, 2, rest=LINE)
+            else:
+                p.rect(LINE, (x, y, w, KEY_H), 2)
             font = p.big if len(key) == 1 else p.body
             p.text(x + w // 2, y + (KEY_H - font.get_height()) // 2, key, font, AMBER if chosen else INK,
                    centre=True)
     if preview:
         y = y0 + 5 * (KEY_H + KEY_GAP) + 14
         for i, line in enumerate(preview[:3]):
-            p.text(LEFT, y + i * 26, p.fit(line, RIGHT - LEFT, p.small), p.small, DIM if i else INK)
+            p.text(LEFT, y + i * parts.line_step(p, p.small, 26), p.fit(line, RIGHT - LEFT, p.small), p.small, DIM if i else INK)

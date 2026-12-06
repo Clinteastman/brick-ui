@@ -7,7 +7,9 @@
   own dot, as on a real LCD.
 - Deep blue: lit (170, 240, 255), unlit (6, 24, 74), gap (1, 4, 18). Unlit dots stay faintly visible.
 - A backlight 1.06 in the middle falling to 0.74 at the corners.
-- White text lights its dots fully; dim text is lifted so it stays readable at every DIMMER step.
+- Three steps of text: the chosen thing and the accent fully lit, white text 80%, dim text 60% (lifted so it stays
+  readable at every DIMMER step). The chosen row, item or key has no edge round it (on the Brick an edge covered
+  letters): its text lights fully ("bright"), or with mark="inverse" it is a lit bar with dark letters.
 - The DIMMER dims the backlight, so everything (lit, unlit, gaps) dims by the same step.
 - Only what the real display could do: dots, a few shades. Colour pictures sit on top (Painter.picture).
 
@@ -30,8 +32,9 @@ PITCHES = (4, 5, 6)  # the pitches the look takes (the mock-ups); PITCH is the a
 DOT_SIZE = {4: 3, 5: 4, 6: 4}  # px of each dot that light, by pitch; the rest is the dark gap
 BACKLIGHT_MID, BACKLIGHT_EDGE = 1.06, 0.16  # backlight = MID - EDGE x (dx^2 + dy^2), dx and dy -1..1
 CORNER = 0.45  # how lit a dot's corner pixels are (dots of 4 px and more), so they look a little round
-TEXT_MAX = 1.0  # white text lights fully
-DIM_FLOOR = 0.7  # dim text (grey) lit at least this much, so it stays readable
+TEXT_MAX = 0.8  # white text: a step under fully lit, which is for the chosen thing and the accent
+DIM_FLOOR = 0.6  # dim text (grey) lit at least this much, so it stays readable (3:1 in red at the top DIMMER)
+MARKS = ("bright", "inverse")  # how the chosen row, item or key is marked (Painter.chosen); the first is the default
 LIFT_FROM = 0.4  # greys from this brightness up are text and get the lift; darker ones are rules and marks
 
 
@@ -45,7 +48,7 @@ def dot_level(rgb) -> float:
     level = min(1.0, max(0.0, (top - 0.1) / 0.85)) ** 0.6
     if strong:
         return level
-    level = min(level, TEXT_MAX)
+    level = level * TEXT_MAX
     return max(level, DIM_FLOOR) if top >= LIFT_FROM else level
 
 
@@ -128,10 +131,17 @@ class DotMatrix(Look):
         Preset("red", "Red", (255, 120, 100), (255, 120, 100), unlit=(52, 6, 8), gap=(10, 1, 2)),
     )
 
-    def __init__(self, dimmer: int = DIMMER_TOP, colour: str | None = None, pitch: int = PITCH):
+    mark = MARKS[0]
+
+    def __init__(self, dimmer: int = DIMMER_TOP, colour: str | None = None, pitch: int = PITCH,
+                 mark: str | None = None):
         super().__init__(dimmer, colour)
         if pitch not in PITCHES:
             raise ValueError("dot pitch %r: the dot-matrix look takes %s px" % (pitch, ", ".join(map(str, PITCHES))))
+        if mark is not None:
+            if mark not in MARKS:
+                raise ValueError("mark %r: the dot-matrix look marks with %s" % (mark, " or ".join(MARKS)))
+            self.mark = mark
         self.pitch = self.snap = self.GRID = self.REACH = pitch
         self._size = None
         self._grid = (0, 0)
@@ -145,6 +155,13 @@ class DotMatrix(Look):
     def map_colour(self, rgb: tuple) -> tuple:
         v = round(255 * dot_level(rgb))
         return (v, v, v)
+
+    def marked(self, shown: tuple, dark: bool) -> tuple:
+        """Text in the chosen thing: dark dots on the lit bar, or lit fully if it is text (white text and up; dim
+        text stays dim)."""
+        if dark:
+            return (0, 0, 0)
+        return (255, 255, 255) if shown[0] >= round(255 * dot_level((242, 242, 242))) else shown
 
     def bright(self) -> float:
         """How bright the backlight is at this DIMMER step: the step, raised if need be so every text role keeps

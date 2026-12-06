@@ -40,6 +40,10 @@ Each look also has:
   lines, boxes, rings and `dots` on whole dots, each letter pixel covering whole dots. `p.width()` gives the width
   as drawn, so `fit` and `wrap` stay right.
 - `ghost`: the colour of unlit segments (`p.ghost_polygon()`).
+- `mark`: how `p.chosen()` marks the chosen row, item or key. `"box"` (an edge) in plain and VFD. The dot-matrix
+  look draws no edge near text: `"bright"` lights the chosen text fully (white text is 80% lit, dim text 60%), or
+  `DotMatrix(mark="inverse")` makes it a lit bar with dark letters. Use `p.chosen()` for your own chosen things, not
+  `p.rect(..., 2)`.
 
 ## Only what the real display could do
 
