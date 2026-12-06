@@ -239,3 +239,96 @@ def test_glass_maps_tool(tmp_path):
     assert s[20, 30, 1] == 128 and s[0, 0, 0] == 128
     shift = pygame.image.load(str(tmp_path / "s.png"))
     assert glass.Glass(shift=shift).reach == 14  # the ramp's cliff edges reach the most
+
+
+def test_frost_blurs_and_hazes_only_where_it_is_set():
+    behind = stripes()
+    flat = pygame.Surface(SIZE)
+    flat.fill((0, 0, 0))
+    frost = pygame.Surface(SIZE)
+    frost.fill((0, 0, 0))
+    frost.fill((255, 255, 255), (120, 0, 120, 160))
+    out = glass.Glass(flat, bend=0, frost=frost, frost_blur=16, frost_haze=0.5,
+                      frost_colour=(255, 255, 255)).bent(behind)
+    assert same(out, behind, (0, 0, 100, 160))  # no frost: as it was
+    # frosted: the stripes are smeared and lifted toward white
+    row = [out.get_at((x, 50))[:3] for x in range(160, 200)]
+    assert max(c[0] for c in row) - min(c[0] for c in row) < 60
+    assert min(c[2] for c in row) > 100
+
+
+def test_sheen_adds_its_colour_by_the_map():
+    behind = pygame.Surface(SIZE)
+    behind.fill((40, 40, 40))
+    flat = pygame.Surface(SIZE)
+    flat.fill((0, 0, 0))
+    sheen = pygame.Surface(SIZE)
+    sheen.fill((0, 0, 0))
+    sheen.fill((255, 255, 255), (0, 0, 60, 160))
+    out = glass.Glass(flat, bend=0, sheen=sheen, sheen_amount=0.5).bent(behind)
+    assert abs(out.get_at((10, 10))[0] - (40 + 128)) <= 2
+    assert out.get_at((100, 10))[:3] == (40, 40, 40)
+
+
+def test_bands_make_soft_diagonal_light():
+    b = glass.bands((200, 120), angle=-30, width=20, gap=50)
+    assert b.get_size() == (200, 120)
+    values = {b.get_at((x, 60))[0] for x in range(200)}
+    assert max(values) > 100 and min(values) == 0 and len(values) > 10  # bands, with soft edges
+
+
+@pytest.mark.parametrize("rect, blurs", [((0, 0, 8, 8), (3, 4)), ((37, 91, 61, 13), (3, 4)),
+                                         ((200, 30, 30, 30), (3, 4)), ((37, 91, 61, 13), (7, 5)),
+                                         ((0, 120, 40, 40), (15, 16))])
+def test_a_part_rebaked_matches_a_whole_bake_with_frost(rect, blurs):
+    behind = stripes()
+    frost = glass.slab(SIZE, edge=10, top=255)
+    opts = dict(ALL, blur=blurs[0])
+    g = glass.Glass(glass.slab(SIZE, edge=30), frost=frost, frost_blur=blurs[1], sheen=glass.bands(SIZE), **opts)
+    assert g.halo == 3 * sum(blurs)  # each blur's own reach, not a common multiple of the two
+    b = g.bake(behind)
+    b.finish()
+    behind.fill((0, 255, 0), rect)
+    b.dirty(rect)
+    b.finish()
+    assert same(b.surface, g.bent(behind))
+
+
+def test_glass_maps_bend_by_thickness_frost_and_dimples():
+    np = pytest.importorskip("numpy")
+    import glass_maps
+
+    t = np.array([[0, 64, 255]], np.float64)
+    w = glass_maps.by_thickness(t, thin=0.1, power=1.0)
+    assert np.allclose(w, [[0.1, 0.1 + 0.9 * 64 / 255, 1.0]])
+    h = np.tile(np.linspace(0, 1, 40), (10, 1))
+    thick = np.zeros((10, 40))
+    thick[:, 20:] = 255
+    s = glass_maps.shift_map(h, per_slope=200, most=14, smooth=0, weight=glass_maps.by_thickness(thick))
+    assert s[5, 10, 0] == 128 and s[5, 30, 0] > 128  # thin: no bend; thick: bent
+    f = glass_maps.frost_map(thick, start=180)
+    assert f[:, :20].max() == 0 and f[:, 24:].min() > 0
+    tx = glass_maps.textured(np.full((10, 10), 1.0), stipple=0.5, cell=5)
+    assert tx.max() > tx.min() > 0  # the dimples vary it, and never take it away
+    dx, dy = glass_maps.dimples(np.ones((10, 10)), cell=5, depth=2)
+    assert dx[2, 0] > 0 and dx[2, 4] < 0 and abs(dx).max() <= 2
+    lit = glass_maps.facets(np.ones((10, 10)), cell=5, light=(-1, 0))
+    assert lit[2, 0] > lit[2, 4]  # the left side rises away from a light on the left: it faces it
+    step = np.zeros((10, 20))
+    step[:, 10:] = 1.0
+    g = glass_maps.glints(step, smooth=0, gain=400)
+    assert g[5, 9] > 100 and g[5, 2] == 0 and g[5, 17] == 0  # bright at the step only
+
+
+@pytest.mark.parametrize("haze_colour", [(128, 128, 128), None])
+def test_frost_haze_comes_after_the_haze(haze_colour):
+    """Full frost haze toward a colour ends at that colour, whatever the ordinary haze added first."""
+    behind = pygame.Surface(SIZE)
+    behind.fill((200, 200, 200))
+    full = pygame.Surface(SIZE)
+    full.fill((255, 255, 255))
+    flat = pygame.Surface(SIZE)
+    flat.fill((0, 0, 0))
+    out = glass.Glass(flat, bend=0, thickness=full, haze=0.5, haze_colour=haze_colour, frost=full, frost_blur=0,
+                      frost_haze=1.0, frost_colour=(100, 100, 100)).bent(behind)
+    assert all(abs(v - 100) <= 3 for v in out.get_at((120, 80))[:3])

@@ -10,6 +10,10 @@
   maps. `tools/glass_maps.py` turns a 16-bit height map into a shift map (`Glass(shift=...)`), keeping fine
   moulding 8 bits would lose; `fresnel_map=`, `reflect=`, `blur_amount=` and `haze_colour=None` (toward the mean)
   match Tape Deck's shells. `tools/bench.py --glass` measures it; the Brick's numbers are in `bench/` and `docs/glass.md`.
+- Glass, tuned against a real clear shell: thick parts bend more (`tools/glass_maps.py --thickness`), `frost=`
+  blurs and hazes stippled plastic, `--dimple` makes the stipple's bumps scramble what is behind, and `sheen=`
+  adds soft diagonal reflections (`glass.bands()`), the bumps' highlights (`glass_maps.facets()`) and light caught by
+  the edges (`glass_maps.glints()`).
 - Gallery: a `glass` scene.
 
 ## 0.3.0 (December 2026)

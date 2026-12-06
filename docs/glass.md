@@ -70,6 +70,49 @@ evenly: a lens, a watch crystal, a CRT). Combine them with blits, for example `B
 An 8-bit map has steps, and gentle slopes show them as jitter. `soften=n` blurs the map by n pixels and takes the
 slope over n pixels: 2 for moulded plastic with sharp bevels, 6 or so for a big gentle lens.
 
+### Thick parts bend more
+
+Real moulded plastic bends what is behind it by how thick it is: a thin window hardly at all, the flat face a
+little (the reels and pack edges shift slightly), the ribs, rims, screw bosses and bottom lip a lot. A height map's
+slope alone bends a step into a thin window as much as one in a thick rim. Weight the bend by the thickness map when
+making the shift map:
+
+```
+python tools/glass_maps.py shell-height.png shell-shift.png --scale 1.6 --per-slope 176     --thickness shell-thickness.png --power 1.5 --frost shell-frost.png --frost-from 180 --dimple 2
+```
+
+Each pixel's shift is times `thin + (1 - thin) x (thickness / 255) ** power` (`--thin`, default 0). Raise
+`--per-slope` to make up for the weight (the thickest parts keep their full bend).
+
+### Frost and sheen
+
+`frost=` (greyscale, the size of the glass) marks frosted or stippled plastic, such as a shell's border bands and
+bottom lip. There the view is blurred by about `frost_blur` pixels and hazed toward `frost_colour` by `frost_haze`
+x the map. What is behind scatters and is only half readable, instead of just moving. The texture can be in the
+map: `tools/glass_maps.py --frost` writes one from the thickness (past `--frost-from`) with a grid of square dimples
+`--cell` pixels apart. `--dimple n` also makes each dimple a small round bump in the shift map, a strong lens
+moving the view up to n pixels. With n about the cell's size, what is behind is cut into tiles and scrambled, as
+moulded stipple does: that is most of the look, more than the frost's blur. With a frost map of your own (where each
+part is frosted, and how much), `glass_maps.textured(map / 255)` adds the dimple grid to it,
+`glass_maps.dimples(map / 255)` the lenses, and `glass_maps.facets(map / 255)` a sheen map of the bumps' sides
+catching the light (add it to the sheen).
+
+Moulded clear plastic shows mostly by light: its edges, ribs and steps pipe light and read as bright lines.
+`glass_maps.glints(height)` makes a sheen map of that, bright where the height map is steep. A light `reflect=`
+with `fresnel` about 0.5 lights the big shapes' edges the same way, and `haze_colour` a light grey (not `None`) gives
+clear plastic its light cast instead of a grey one.
+
+For Tape Deck's clear shell: `--per-slope 320 --most 20 --smooth 3` with the thickness weight, the shell's frost map
+textured with `--cell 5`, dimples of 5 px, `frost_blur` 0 (off) and `frost_haze` 0.06, `fresnel` 0.55 with
+`reflect` (200, 200, 200), `haze_colour` (226, 230, 234), and glints, facets and two narrow bands as the sheen at
+0.6. All of the light is worked out once, so it costs nothing in the bake. With numpy the bake costs the same as without the tuning; without numpy about twice as much (the
+bumps make many short runs).
+
+`sheen=` (greyscale) is light reflected off the face, added as `sheen_colour` x `sheen_amount` x the map.
+`glass.bands(size, angle=-30, width=60, gap=140, soft=0.5)` makes soft diagonal bands for it.
+
+Both are worked out when the Glass is made. Sheen costs nothing in the bake; frost costs one more blur in it.
+
 ## The settings
 
 | Setting | What it does |
@@ -84,6 +127,8 @@ slope over n pixels: 2 for moulded plastic with sharp bevels, 6 or so for a big 
 | `blur_amount` | How much of the blur is mixed in at full thickness. 0..1. |
 | `shift`, `fresnel_map`, `reflect` | See above. |
 | `soften` | See above. |
+| `frost`, `frost_blur`, `frost_haze`, `frost_colour` | See "Frost and sheen" below. |
+| `sheen`, `sheen_amount`, `sheen_colour` | See "Frost and sheen" below. |
 | `numpy` | `None` (default): use numpy if it is there; `False`: never. The result is the same. |
 
 ## Cost on the Brick
@@ -138,9 +183,10 @@ there is nothing for the GPU to do there, and the bake is off the frame anyway.
    Where the glass is flat there are no runs, so flat glass costs nothing. With numpy the same two passes are
    array lookups. A pixel sent past the edge keeps its own place.
 2. **Ghost**: the bent view moved by `ghost_offset`, mixed in by `ghost` x thickness.
-3. **Blur**: the view shrunk by `blur` and grown back, mixed in by thickness.
-4. **Tint, fresnel, haze**: one multiply (tint by thickness, darker where steep, the haze's share), then one add
-   (the haze colour by thickness, and the shine).
+3. **Frost**: the view shrunk by `frost_blur` and grown back, mixed in by the frost map.
+4. **Blur**: the view shrunk by `blur` and grown back, mixed in by thickness.
+5. **Tint, fresnel, haze**: one multiply (tint by thickness, darker where steep, the haze's and the frost's share),
+   then one add (the haze and frost colours, the shine and the sheen).
 
 Steps 2 to 4 work by tiles on a fixed grid, each with the same margin, so a part re-baked comes out the same as a
 whole bake.
