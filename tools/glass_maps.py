@@ -18,7 +18,8 @@ Where the height is 0 there is no glass, and nothing moves.
   (thickness / 255) ** power.
 - --frost: also write a frost map for Glass(frost=...): where the thickness is past --frost-from (the rim bands and
   the bottom lip of a shell), with a grid of square dimples --cell pixels apart (--stipple, 0..1: how much they
-  vary it). --dimple: each dimple is also a small lens, moving the view up to this many pixels (scatter).
+  vary it). --dimple: each dimple is a small round bump, a lens moving the view up to this many pixels; about
+  the cell's size cuts what is behind into tiles and scrambles it.
 """
 
 from __future__ import annotations
@@ -107,16 +108,36 @@ def textured(ramp, stipple: float = 0.5, cell: int = 5):
     return np.clip(ramp * (1 - stipple + stipple * edge) * 255, 0, 255).astype(np.uint8)
 
 
-def dimples(ramp, cell: int = 5, depth: float = 2.0):
-    """The shift (dx, dy arrays, pixels) of a grid of square dimples cell pixels apart, each a small lens that
-    pulls the view toward its middle by up to depth pixels, times ramp (0..1). Add it to a shift map's."""
+def _bumps(shape, cell: int):
+    """The slope (gx, gy, each -1..1) of a grid of small round bumps cell pixels apart, like a shell's moulded
+    stipple: height sin(pi x / cell) x sin(pi y / cell) in each cell."""
     import numpy as np
 
-    h, w = ramp.shape
+    h, w = shape
     yy, xx = np.mgrid[0:h, 0:w]
-    ox = (xx % cell) + 0.5 - cell / 2
-    oy = (yy % cell) + 0.5 - cell / 2
-    return -ox / (cell / 2) * depth * ramp, -oy / (cell / 2) * depth * ramp
+    u = ((xx % cell) + 0.5) / cell * np.pi
+    v = ((yy % cell) + 0.5) / cell * np.pi
+    return np.cos(u) * np.sin(v), np.sin(u) * np.cos(v)
+
+
+def dimples(ramp, cell: int = 6, depth: float = 6.0):
+    """The shift (dx, dy arrays, pixels) of moulded stipple: a grid of small round bumps cell pixels apart, each a
+    strong little lens moving the view up to depth pixels. With depth about the cell's size what is behind is cut
+    into tiles and scrambled, not just softened. Times ramp (0..1). Add it to a shift map's."""
+    gx, gy = _bumps(ramp.shape, cell)
+    return gx * depth * ramp, gy * depth * ramp
+
+
+def facets(ramp, cell: int = 6, light=(-1, -1)):
+    """A sheen map (uint8) for the same bumps: the sides toward light bright, those away dark, times ramp. Add it to
+    Glass(sheen=...) (for example with glass.bands())."""
+    import numpy as np
+
+    gx, gy = _bumps(np.shape(ramp), cell)
+    lx, ly = light
+    n = max(1e-9, (lx * lx + ly * ly) ** 0.5)
+    facing = np.clip(-(gx * lx + gy * ly) / n, -1, 1)  # the side of a bump rising away from the light faces it
+    return np.clip(np.asarray(ramp, np.float64) * (0.5 + 0.5 * facing) * 255, 0, 255).astype(np.uint8)
 
 
 def load_height(path, scale: float = 1.0):
@@ -147,7 +168,7 @@ def main(argv=None) -> int:
     ap.add_argument("--frost-from", type=float, default=180.0, help="the thickness frost starts at")
     ap.add_argument("--stipple", type=float, default=0.5)
     ap.add_argument("--cell", type=int, default=5, help="the dimples' size, in pixels")
-    ap.add_argument("--dimple", type=float, default=0.0, help="how far each dimple moves the view, in pixels")
+    ap.add_argument("--dimple", type=float, default=0.0, help="how far each dimple's faces move the view, in pixels")
     opts = ap.parse_args(argv)
     if opts.frost and not opts.thickness:
         ap.error("--frost needs --thickness")

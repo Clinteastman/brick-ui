@@ -308,4 +308,6 @@ def test_glass_maps_bend_by_thickness_frost_and_dimples():
     tx = glass_maps.textured(np.full((10, 10), 1.0), stipple=0.5, cell=5)
     assert tx.max() > tx.min() > 0  # the dimples vary it, and never take it away
     dx, dy = glass_maps.dimples(np.ones((10, 10)), cell=5, depth=2)
-    assert dx[0, 0] > 0 and dx[0, 4] < 0 and abs(dx).max() <= 2
+    assert dx[2, 0] > 0 and dx[2, 4] < 0 and abs(dx).max() <= 2
+    lit = glass_maps.facets(np.ones((10, 10)), cell=5, light=(-1, 0))
+    assert lit[2, 0] > lit[2, 4]  # the left side rises away from a light on the left: it faces it

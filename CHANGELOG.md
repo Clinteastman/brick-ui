@@ -11,8 +11,8 @@
   moulding 8 bits would lose; `fresnel_map=`, `reflect=`, `blur_amount=` and `haze_colour=None` (toward the mean)
   match Tape Deck's shells. `tools/bench.py --glass` measures it; the Brick's numbers are in `bench/` and `docs/glass.md`.
 - Glass, tuned against a real clear shell: thick parts bend more (`tools/glass_maps.py --thickness`), `frost=`
-  blurs and hazes stippled plastic (with `--frost` and `--dimple` to make the map), and `sheen=` adds soft
-  diagonal reflections (`glass.bands()`).
+  blurs and hazes stippled plastic, `--dimple` makes the stipple's bumps scramble what is behind, and `sheen=`
+  adds soft diagonal reflections (`glass.bands()`) and the bumps' highlights (`glass_maps.facets()`).
 - Gallery: a `glass` scene.
 
 ## 0.3.0 (December 2026)
