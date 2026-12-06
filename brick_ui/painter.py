@@ -276,6 +276,9 @@ class Painter:
                     raw.blit(s, r, r)
                 s.blit(raw, (0, 0))
             rects = None
+            for thing in self.over:  # now finished whole: all of the frame under a live picture drawn dark
+                if getattr(thing, "live", False):
+                    thing.under(s, None)
         self._finished_by = look
         kept = [(s.subsurface(r).copy(), r) for r in self.kept if r.w and r.h]
         if rects is not None and _takes_changed(look):

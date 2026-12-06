@@ -393,3 +393,22 @@ def test_changed_takes_a_generator_for_both_paths():
     lp._soft = lp._gpu = None
     lp.changed(pygame.Rect(i, 0, 1, 1) for i in range(3))
     assert len(lp._soft) == 3 and len(lp._gpu) == 3
+
+
+def test_new_look_on_a_partial_frame_gets_no_glow_from_the_picture():
+    rng = random.Random(25)
+    pic = noisy(rng, (100, 100))
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"), partial=True)
+    lp = LivePicture(pic)
+    p.fill()
+    at = lp.draw(p, pygame.Rect(400, 300, 200, 200))
+    p.finish()
+    p.look = looks.make("vfd")  # a new look, still partial frames
+    lp.draw(p, pygame.Rect(400, 300, 200, 200))
+    p.finish([])
+    want = pygame.Surface((W, H))
+    looks.make("vfd").finish(want)  # all dark as drawn: no glow round the box
+    want.blit(s, at, at)
+    d = np.abs(arr(s) - arr(want))
+    assert d.max() <= 8, d.max()
