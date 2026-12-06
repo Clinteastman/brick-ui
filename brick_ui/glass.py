@@ -171,53 +171,88 @@ class _Runs:
 
 
 class Glass:
-    """A piece of glass or clear plastic, made once from its height map. bake(behind) bends a picture through it.
+    """A piece of glass or clear plastic, made once from its maps. bake(behind) bends a picture through it.
 
-    height: greyscale surface, brighter is thicker; its slope bends. bend: the shift in pixels where the map is
-    steepest (0: no bending). ghost: 0..1, how strong the second face's copy is at full thickness, moved by
-    ghost_offset. blur: about how many pixels the view is softened at full thickness (0 or 1: none). fresnel: 0..1,
-    how dark the steepest slopes go. shine: 0..1, the light on slopes facing `light` (where the light comes from).
-    tint and tint_amount: the colour multiplied in at full thickness, and how much. haze and haze_colour: how far
-    toward that colour full thickness goes (contrast lost). thickness: an optional second map for the thickness;
-    by default the height map is the thickness. soften: blur the height map by this many pixels first, and take
-    the slope over that span, smoothed the same (an 8-bit map's steps would show as jitter). numpy: None uses it if
-    it is there, False never.
+    The shape, one of:
+    - height: greyscale surface, brighter is thicker; its slope bends, the steepest by `bend` pixels. soften: blur
+      it by this many pixels first and take the slope over that span, smoothed the same (an 8-bit map's steps would
+      show as jitter).
+    - shift: the bend itself, worked out beforehand (tools/glass_maps.py makes it from a 16-bit height map, which
+      keeps fine moulding an 8-bit map loses): red is 128 + the shift in x, green 128 + the shift in y, in whole
+      pixels. bend and soften are not used.
+
+    thickness: greyscale, the weight of the ghost, blur and haze (by default the height map). ghost: 0..1, the second
+    face's copy at full thickness, moved by ghost_offset. blur: about how many pixels the view is softened, mixed in
+    by thickness x blur_amount. fresnel: 0..1, how dark the steepest slopes go, or with fresnel_map (greyscale, how
+    much each place darkens) that map's weight; reflect: the colour those places add at full darkening (the room,
+    seen in them). shine: 0..1, light on the slopes facing `light` (where it comes from). tint and tint_amount: a
+    colour multiplied in at full thickness, and how much. haze and haze_colour: how far toward that colour full
+    thickness goes (contrast lost); haze_colour None is the mean colour of what is behind, so smoked plastic loses
+    contrast without going milky. numpy: None uses it if it is there, False never.
     """
 
-    def __init__(self, height: pygame.Surface, bend: float = 6.0, ghost: float = 0.0, ghost_offset=(3, 2),
-                 blur: int = 0, fresnel: float = 0.0, shine: float = 0.0, light=(-1, -1), tint=(255, 255, 255),
-                 tint_amount: float = 0.0, haze: float = 0.0, haze_colour=(128, 128, 128),
-                 thickness: pygame.Surface | None = None, soften: int = 0, numpy: bool | None = None):
-        self.size = w, h = height.get_size()
+    def __init__(self, height: pygame.Surface | None = None, bend: float = 6.0, ghost: float = 0.0,
+                 ghost_offset=(3, 2), blur: int = 0, fresnel: float = 0.0, shine: float = 0.0, light=(-1, -1),
+                 tint=(255, 255, 255), tint_amount: float = 0.0, haze: float = 0.0, haze_colour=(128, 128, 128),
+                 thickness: pygame.Surface | None = None, soften: int = 0, numpy: bool | None = None,
+                 shift: pygame.Surface | None = None, fresnel_map: pygame.Surface | None = None,
+                 reflect=(0, 0, 0), blur_amount: float = 1.0):
+        given = height if height is not None else shift if shift is not None else thickness
+        if given is None:
+            raise ValueError("a Glass needs a height map or a shift map")
+        self.size = w, h = given.get_size()
+        for name, m in (("height", height), ("shift", shift), ("thickness", thickness), ("fresnel_map", fresnel_map)):
+            if m is not None and m.get_size() != self.size:
+                raise ValueError("the %s map must be the size of the others: %s, not %s" % (name, self.size,
+                                                                                         m.get_size()))
         self.bend, self.ghost, self.ghost_offset = float(bend), float(ghost), tuple(int(v) for v in ghost_offset)
         self.blur = max(0, int(blur))
         self.use_numpy = _np is not None and numpy is not False
-        hs = _plain(self.size)
-        hs.blit(height, (0, 0))
-        hs = _smoothed(hs, soften)
-        # the slope, as its plus and minus parts on each axis (central differences over +-span pixels, 0..255)
-        span = max(1, soften)
-        right, left = _shifted(hs, span, 0), _shifted(hs, -span, 0)
-        down, up = _shifted(hs, 0, span), _shifted(hs, 0, -span)
-        gxp, gxn, gyp, gyn = (_smoothed(g, soften) for g in (_minus(right, left), _minus(left, right),
-                                                              _minus(down, up), _minus(up, down)))
-        # the slope on each axis: 128 + plus - minus (a slope past 127 a pixel stops there), then a table to whole
-        # pixels, the steepest moved by bend
-        maps = []
-        for plus, minus in ((gxp, gxn), (gyp, gyn)):
-            d = _plain(self.size)
-            d.fill((128, 128, 128))
-            d.blit(plus, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-            d.blit(minus, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
-            maps.append(_red(d))
-        steepest = gxp.copy()  # each of plus and minus is 0 where the other is not, so |plus - minus| is their max
-        for g in (gxn, gyp, gyn):
-            steepest.blit(g, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
-        top = min(127, _top(steepest))
-        self.reach = int(math.ceil(abs(self.bend))) if top else 0  # the furthest a pixel is moved
-        k = self.bend / top if top else 0.0
-        to_px = _table(lambda b: 128 + max(-self.reach, min(self.reach, round((b - 128) * k))))
-        dx, dy = (m.translate(to_px) for m in maps)
+        hs = None
+        if shift is not None:
+            sh = _plain(self.size)
+            sh.blit(shift, (0, 0))
+            raw = pygame.image.tobytes(sh, "RGB")
+            dx, dy = raw[0::3], raw[1::3]
+            mid = _plain(self.size)
+            mid.fill((128, 128, 128))
+            sx, sy = _grey(dx, self.size), _grey(dy, self.size)
+            # the slope's plus and minus parts, in pixels of shift
+            gxp, gxn, gyp, gyn = _minus(sx, mid), _minus(mid, sx), _minus(sy, mid), _minus(mid, sy)
+            steepest = gxp.copy()
+            for g in (gxn, gyp, gyn):
+                steepest.blit(g, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
+            self.reach = _top(steepest)
+        else:
+            if height is None:  # thickness only: flat glass
+                height = _plain(self.size)
+                height.fill((0, 0, 0))
+            hs = _plain(self.size)
+            hs.blit(height, (0, 0))
+            hs = _smoothed(hs, soften)
+            # the slope, as its plus and minus parts on each axis (central differences over +-span pixels, 0..255)
+            span = max(1, soften)
+            right, left = _shifted(hs, span, 0), _shifted(hs, -span, 0)
+            down, up = _shifted(hs, 0, span), _shifted(hs, 0, -span)
+            gxp, gxn, gyp, gyn = (_smoothed(g, soften) for g in (_minus(right, left), _minus(left, right),
+                                                                  _minus(down, up), _minus(up, down)))
+            # the slope on each axis: 128 + plus - minus (a slope past 127 a pixel stops there), then a table to
+            # whole pixels, the steepest moved by bend
+            maps = []
+            for plus, minus in ((gxp, gxn), (gyp, gyn)):
+                d = _plain(self.size)
+                d.fill((128, 128, 128))
+                d.blit(plus, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+                d.blit(minus, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
+                maps.append(_red(d))
+            steepest = gxp.copy()  # each of plus and minus is 0 where the other is not: |plus - minus| is their max
+            for g in (gxn, gyp, gyn):
+                steepest.blit(g, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
+            top = min(127, _top(steepest))
+            self.reach = int(math.ceil(abs(self.bend))) if top else 0  # the furthest a pixel is moved
+            k = self.bend / top if top else 0.0
+            to_px = _table(lambda b: 128 + max(-self.reach, min(self.reach, round((b - 128) * k))))
+            dx, dy = (m.translate(to_px) for m in maps)
         self.row_runs = self.col_runs = None
         if not self.use_numpy:
             self.row_runs = _Runs(dx, w)  # per row: (x0, x1, shift in x)
@@ -231,68 +266,92 @@ class Glass:
             self.from_x = _np.where((xs + ddx < 0) | (xs + ddx >= w), xs, xs + ddx)
             self.from_y = _np.where((ys + ddy < 0) | (ys + ddy >= h), ys, ys + ddy)
             self.at_x, self.at_y = _np.broadcast_to(xs, (w, h)), _np.broadcast_to(ys, (w, h))
-        t = _red(thickness_surface(thickness, self.size)) if thickness is not None else _red(hs)
-        slope = _plain(self.size)
-        for g in (gxp, gxn, gyp, gyn):
-            slope.blit(g, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-        s = _red(slope)
-        smax = _top(slope)
-        steep = (lambda b: b / smax) if smax else (lambda b: 0.0)
-        # what is multiplied in: the tint by thickness, the fresnel darkening by steepness, and the haze's share
-        # (haze is out * (1 - a) + colour * a: the first part multiplied here, the second added below)
+        if thickness is not None:
+            t = _red(thickness_surface(thickness, self.size))
+        elif hs is not None:
+            t = _red(hs)
+        else:
+            t = bytes(w * h)
+        # how much each place darkens at its edges (fresnel): from the map, or from the slope
+        f = None
+        if fresnel_map is not None and fresnel > 0:
+            f = _red(thickness_surface(fresnel_map, self.size)).translate(_table(lambda b: b * min(1.0, fresnel)))
+        elif fresnel > 0:
+            slope = _plain(self.size)
+            for g in (gxp, gxn, gyp, gyn):
+                slope.blit(g, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+            smax = _top(slope)
+            if smax:
+                f = _red(slope).translate(_table(lambda b: 255 * min(1.0, fresnel) * (b / smax) ** 1.5))
+        # what is multiplied in: the tint by thickness, the fresnel darkening, and the haze's share (haze is
+        # out * (1 - a) + colour * a: the first part multiplied here, the second added below)
         haze = min(1.0, max(0.0, haze))
         self.mult = None
-        if tint_amount > 0 or fresnel > 0 or haze > 0:
+        if tint_amount > 0 or f is not None or haze > 0:
             self.mult = _looked_up(t, self.size, _colours(lambda b: [
                 (255 - (255 - c) * b / 255 * tint_amount) * (1 - haze * b / 255) for c in tint[:3]]))
-            if fresnel > 0:
-                f = _looked_up(s, self.size, _colours(lambda b: [255 * (1 - min(1.0, fresnel) * steep(b) ** 1.5)] * 3))
-                self.mult.blit(f, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
-        # what is added: the haze's colour by thickness, and the shine on the slope's part that faces the light
+            if f is not None:
+                self.mult.blit(_looked_up(f, self.size, _colours(lambda b: [255 - b] * 3)), (0, 0),
+                               special_flags=pygame.BLEND_RGB_MULT)
+        # what is added: the haze's colour by thickness, the room seen in the edges, and the shine
         self.add = None
-        if haze > 0 and any(haze_colour[:3]):
-            self.add = _looked_up(t, self.size, _colours(lambda b: [c * haze * b / 255 for c in haze_colour[:3]]))
+        self.haze_weight = None  # with haze_colour None: the haze's weight, for each Bake to colour by its mean
+        if haze > 0 and haze_colour is None:
+            self.haze_weight = _looked_up(t, self.size, _colours(lambda b: [255 * haze * b / 255] * 3))
+        elif haze > 0 and any(haze_colour[:3]):
+            self._add(_looked_up(t, self.size, _colours(lambda b: [c * haze * b / 255 for c in haze_colour[:3]])))
+        if f is not None and any(reflect[:3]):
+            self._add(_looked_up(f, self.size, _colours(lambda b: [c * b / 255 for c in reflect[:3]])))
         lx, ly = light
         ll = max(abs(lx), abs(ly)) or 1.0
         lx, ly = lx / ll, ly / ll  # the larger weight 1, so the usual diagonal light needs no scaling
         if shine > 0:
-            face = _plain(self.size)
-            face.fill((0, 0, 0))
-            # facing the light: the slope rises away from it, so along -light
+            # facing the light: the slope rises away from it, so along -light. Both axes' parts towards the light
+            # are summed, and both away, before one is taken from the other (so one axis can cancel the other)
+            towards_all, away_all = _plain(self.size), _plain(self.size)
+            towards_all.fill((0, 0, 0))
+            away_all.fill((0, 0, 0))
             for (plus, minus), lv in (((gxp, gxn), lx), ((gyp, gyn), ly)):
                 towards, away = (plus, minus) if lv < 0 else (minus, plus)
                 if abs(lv) < 1:
                     towards, away = _scaled(towards, abs(lv)), _scaled(away, abs(lv))
-                face.blit(towards, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-                face.blit(away, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
-            fb = _red(face)
+                towards_all.blit(towards, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+                away_all.blit(away, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+            face = _minus(towards_all, away_all)
             fmax = _top(face)
             if fmax:
-                shone = _looked_up(fb, self.size, _colours(lambda b: [255 * min(1.0, shine) * (b / fmax) ** 2] * 3))
-                if self.add is None:
-                    self.add = shone
-                else:
-                    self.add.blit(shone, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+                self._add(_looked_up(_red(face), self.size,
+                                     _colours(lambda b: [255 * min(1.0, shine) * (b / fmax) ** 2] * 3)))
         # the ghost: out * (1 - g) + moved * g, g by thickness
         self.ghost_in = self.ghost_keep = None
         if self.ghost > 0:
             gk = min(1.0, self.ghost)
             self.ghost_in = _looked_up(t, self.size, _colours(lambda b: [b * gk] * 3))
             self.ghost_keep = _looked_up(t, self.size, _colours(lambda b: [255 - round(b * gk)] * 3))
-        # the blur: out * (1 - t) + blurred * t, each then times mult (folded in: one multiply each)
+        # the blur: out * (1 - m) + blurred * m, m = thickness x blur_amount, each then times mult (folded in)
         self.sharp_mult = self.soft_mult = None
-        if self.blur > 1:
+        if self.blur > 1 and blur_amount > 0:
+            ba = min(1.0, blur_amount)
             base = self.mult if self.mult is not None else _white(self.size)
             self.soft_mult = base.copy()
-            self.soft_mult.blit(_grey(t, self.size), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+            self.soft_mult.blit(_looked_up(t, self.size, _colours(lambda b: [b * ba] * 3)), (0, 0),
+                                special_flags=pygame.BLEND_RGB_MULT)
             self.sharp_mult = base.copy()
-            self.sharp_mult.blit(_looked_up(t, self.size, _colours(lambda b: [255 - b] * 3)), (0, 0),
+            self.sharp_mult.blit(_looked_up(t, self.size, _colours(lambda b: [255 - round(b * ba)] * 3)), (0, 0),
                                  special_flags=pygame.BLEND_RGB_MULT)
+        else:
+            self.blur = 0
         self.halo = 2 * self.blur if self.blur > 1 else 0
         k = max(1, self.blur)  # effect tiles: whole blur steps, so the blur's grid is the same in every tile
         self.tile = (-(-TILE[0] // k) * k, -(-TILE[1] // k) * k)
         # how far round a part its effects read the bent view: the blur's halo and the ghost's move
         self.margin = self.halo + max(abs(v) for v in self.ghost_offset) * (self.ghost > 0)
+
+    def _add(self, surf: pygame.Surface) -> None:
+        if self.add is None:
+            self.add = surf
+        else:
+            self.add.blit(surf, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
 
     def bake(self, behind: pygame.Surface) -> "Bake":
         """A Bake of behind through this glass. Nothing is done yet: call work() each frame (or finish())."""
@@ -307,7 +366,7 @@ class Glass:
 
 def thickness_surface(surf: pygame.Surface, size) -> pygame.Surface:
     if surf.get_size() != tuple(size):
-        raise ValueError("the thickness map must be the size of the height map")
+        raise ValueError("a map must be the size of the glass: %s, not %s" % (tuple(size), surf.get_size()))
     out = _plain(size)
     out.blit(surf, (0, 0))
     return out
@@ -331,6 +390,14 @@ class Bake:
         self.tmp = _plain(glass.size)  # after the row pass
         self.stage = _plain(glass.size)  # after both passes
         self.next = _plain(glass.size)  # finished, waiting to be shown
+        self.add = glass.add  # what the effects add; with haze toward the mean, coloured by this picture's mean
+        if glass.haze_weight is not None:
+            mean = pygame.transform.average_color(behind)[:3]
+            haze = glass.haze_weight.copy()
+            haze.fill(mean, special_flags=pygame.BLEND_RGB_MULT)
+            if glass.add is not None:
+                haze.blit(glass.add, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+            self.add = haze
         self.queue: list[pygame.Rect] = []
         self.job = None
         self.done = 0
@@ -516,8 +583,8 @@ class Bake:
             eff.blit(soft, (0, 0), special_flags=add)
         elif g.mult is not None:
             eff.blit(g.mult, (0, 0), e, special_flags=mul)
-        if g.add is not None:
-            eff.blit(g.add, (0, 0), e, special_flags=add)
+        if self.add is not None:
+            eff.blit(self.add, (0, 0), e, special_flags=add)
         self.next.blit(eff, t, t.move(-e.x, -e.y))
 
 

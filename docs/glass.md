@@ -43,7 +43,25 @@ One greyscale surface (its red channel is read), the size of the glass: **bright
 - Its **value** is the thickness: blur, tint, haze and the ghost grow with it.
 - Black (0) with no slope is no glass: what is behind shows as it is.
 
-Pass `thickness=` (another greyscale surface) when the thickness is not where the height is.
+Pass `thickness=` (another greyscale surface) when the thickness is not where the height is: a thin window is a
+step down, not a slope, so a height map alone cannot make it thinner.
+
+### A 16-bit height map: make a shift map
+
+pygame reads a 16-bit PNG as 8 bits, which loses fine moulding (ribs a tenth of the range high become a step or
+two). Work the bend out on a PC instead, once, with numpy and Pillow:
+
+```
+python tools/glass_maps.py shell-height.png shell-shift.png --scale 1.6 --per-slope 110 --most 14 --smooth 1.5
+```
+
+It writes a small 8-bit picture: red is 128 + the shift in x, green 128 + the shift in y, in whole pixels, 0 shift
+where the height is 0 (no glass). Then `glass.Glass(shift=pygame.image.load("shell-shift.png"), thickness=...)`:
+the Brick works out no slopes, and making the Glass is quicker.
+
+`fresnel_map=` (greyscale, how much each place darkens, times `fresnel`) gives the edge darkening from a map of
+your own, for example from the big shapes only, so fine moulding does not make it blotchy. `reflect=` is the
+colour those places add at full darkening (the room seen in them).
 
 Two helpers make maps: `glass.slab(size, edge=24, radius=32, top=200)` (a flat slab with rounded corners and a
 bevelled edge: cover glass, a shell's rim) and `glass.dome(size, top=255, base=0)` (a round bulge that magnifies
@@ -62,7 +80,9 @@ slope over n pixels: 2 for moulded plastic with sharp bevels, 6 or so for a big 
 | `fresnel` | How dark the steepest slopes go (the edges of thick glass). 0..1. |
 | `shine`, `light` | Light on the slopes that face `light` (where the light comes from; `(-1, -1)` is the top left). 0..1. |
 | `tint`, `tint_amount` | A colour multiplied in at full thickness, and how much. Smoked plastic: a dark warm tint. |
-| `haze`, `haze_colour` | How far toward `haze_colour` full thickness goes: the contrast thick plastic loses. 0..1. |
+| `haze`, `haze_colour` | How far toward `haze_colour` full thickness goes: the contrast thick plastic loses. 0..1. `haze_colour=None` is the mean colour of what is behind (taken when the bake is made), so smoked plastic loses contrast without going milky. |
+| `blur_amount` | How much of the blur is mixed in at full thickness. 0..1. |
+| `shift`, `fresnel_map`, `reflect` | See above. |
 | `soften` | See above. |
 | `numpy` | `None` (default): use numpy if it is there; `False`: never. The result is the same. |
 
@@ -86,6 +106,25 @@ without, so do it while loading if it must show bent at once (`b.finish()`). The
 
 Each step of the bake is about a millisecond, and `work(ms)` starts a step only if it is likely to fit (it learns
 each kind of step's cost as it goes). The first step always runs, so a bake always moves on.
+
+### With Tape Deck's real shells
+
+The clear and smoked-band shells (16-bit height maps through `tools/glass_maps.py`, their thickness and Fresnel
+maps, blur 2, the haze toward the mean), over the photo deck, measured on the Brick at 3 ms a frame
+([bench/](../bench/KNULLI-glass-tape-2026-12-06.md)). The fine moulding makes many more runs than the stand-in
+shell, so here numpy matters more:
+
+| | With numpy | Without |
+|---|---|---|
+| Making the Glass from a shift map | 0.33 to 0.42 s | 0.3 to 0.34 s |
+| A whole bake | 370 to 430 ms of CPU, over 150 to 190 frames | 2000 to 2500 ms, over 940 to 1240 frames |
+| One pack's re-bake (its 350 x 350 box) | 113 to 137 ms, over 48 to 61 frames | 440 to 570 ms, over 170 to 230 frames |
+| Both packs | 234 to 267 ms, over 97 to 117 frames | 900 to 1020 ms, over 350 to 400 frames |
+| One frame's share (95th percentile) | 2.9 to 3.1 ms | 2.9 to 3.0 ms |
+
+A pack grows by 2 px every 2 to 4 s, so with numpy the glass is busy for under 2 s of it, at 3 ms a frame. Re-baking
+only the ring a pack grew by (many small rects) was tried and cost more: each rect grows by the bend and the blur's
+margin, so they overlap.
 
 ## On the GPU path
 

@@ -6,8 +6,10 @@
   CRT's bulge, a lens). A greyscale height map's slope bends the view; its thickness adds blur, tint, haze and a
   faint ghost of the second face; steep edges darken and catch the light. The view is baked once and re-baked by
   dirty rects, spread over frames within a per-frame budget (`b.work(ms)`), and shown with `p.glass(b, at)` on
-  both the CPU and GPU paths. numpy is optional and makes the bake about 3.5 times cheaper. `glass.slab()` and `glass.dome()` make height
-  maps. `tools/bench.py --glass` measures it; the Brick's numbers are in `bench/` and `docs/glass.md`.
+  both the CPU and GPU paths. numpy is optional and makes the bake 3.5 to 5 times cheaper. `glass.slab()` and `glass.dome()` make height
+  maps. `tools/glass_maps.py` turns a 16-bit height map into a shift map (`Glass(shift=...)`), keeping fine
+  moulding 8 bits would lose; `fresnel_map=`, `reflect=`, `blur_amount=` and `haze_colour=None` (toward the mean)
+  match Tape Deck's shells. `tools/bench.py --glass` measures it; the Brick's numbers are in `bench/` and `docs/glass.md`.
 - Gallery: a `glass` scene.
 
 ## 0.3.0 (December 2026)

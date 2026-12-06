@@ -183,3 +183,59 @@ def test_a_part_rebaked_matches_a_whole_bake(rect):
     b.dirty(rect)
     b.finish()
     assert same(b.surface, g.bent(behind))
+
+
+def test_shine_sums_both_axes_before_it_clamps():
+    """A slope facing away along x and towards the light along y, more away than towards: no shine."""
+    h = pygame.Surface(SIZE)
+    for x in range(SIZE[0]):  # falls to the right fast (faces away from a top-left light along x)
+        h.fill((max(0, 240 - x), 0, 0), (x, 0, 1, SIZE[1]))
+    rise = pygame.Surface(SIZE)
+    for y in range(SIZE[1]):  # rises downward slowly (faces the light along y)
+        rise.fill((y // 4, 0, 0), (0, y, SIZE[0], 1))
+    h.blit(rise, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+    g = glass.Glass(h, bend=0, shine=1.0, light=(-1, -1))
+    assert g.add is None or g.add.get_at((120, 80))[0] == 0
+
+
+def test_shift_map_moves_by_its_own_numbers():
+    behind = stripes()
+    shift = pygame.Surface(SIZE)
+    shift.fill((128, 128, 128))
+    shift.fill((128 + 5, 128, 128), (100, 0, 40, 160))  # these columns read 5 px to the right
+    out = glass.Glass(shift=shift).bent(behind)
+    assert out.get_at((110, 50)) == behind.get_at((115, 50))
+    assert out.get_at((10, 50)) == behind.get_at((10, 50))
+
+
+def test_fresnel_map_darkens_and_reflects_and_haze_goes_to_the_mean():
+    behind = pygame.Surface(SIZE)
+    behind.fill((200, 100, 0))
+    behind.fill((0, 100, 200), (0, 0, 120, 160))  # mean (100, 100, 100)
+    edge = pygame.Surface(SIZE)
+    edge.fill((0, 0, 0))
+    edge.fill((255, 255, 255), (0, 0, 20, 160))
+    flat = pygame.Surface(SIZE)
+    flat.fill((0, 0, 0))
+    out = glass.Glass(flat, bend=0, thickness=flat, fresnel=0.5, fresnel_map=edge, reflect=(40, 40, 40)).bent(behind)
+    assert abs(out.get_at((5, 50))[2] - (100 + 20)) <= 2  # 200 x 0.5 + 40 x 0.5
+    thick = pygame.Surface(SIZE)
+    thick.fill((255, 255, 255))
+    out = glass.Glass(flat, bend=0, thickness=thick, haze=0.5, haze_colour=None).bent(behind)
+    assert abs(out.get_at((200, 50))[0] - 150) <= 2 and abs(out.get_at((200, 50))[2] - 50) <= 2
+
+
+def test_glass_maps_tool(tmp_path):
+    np = pytest.importorskip("numpy")
+    Image = pytest.importorskip("PIL.Image")
+    import glass_maps
+
+    h = np.zeros((40, 60), np.uint16)
+    h[10:30, 10:50] = np.linspace(0, 65535, 40, dtype=np.uint16)[None, :]  # a ramp: rises to the right
+    Image.fromarray(h).save(tmp_path / "h.png")
+    assert glass_maps.main([str(tmp_path / "h.png"), str(tmp_path / "s.png"), "--scale", "1.6", "--smooth", "0"]) == 0
+    s = np.asarray(Image.open(tmp_path / "s.png"))
+    assert s[20, 30, 0] == 128 + round(1.6 / 39 * 110)  # slope 1.6 / 39 a pixel, 110 px a unit
+    assert s[20, 30, 1] == 128 and s[0, 0, 0] == 128
+    shift = pygame.image.load(str(tmp_path / "s.png"))
+    assert glass.Glass(shift=shift).reach == 14  # the ramp's cliff edges reach the most
