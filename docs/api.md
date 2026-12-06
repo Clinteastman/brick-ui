@@ -378,8 +378,8 @@ Lists:
   Returns how many short rows fit (page by it). `fits = parts.list_rows(p, rows, sel)`
 - `window(sel, count, fits)`: `(first, last)` rows to show.
 - `settings(p, rows, cursor, top=TOP, bottom=BOTTOM)`: settings rows `(name, value, what)`. `bottom`: where they
-  must end when the app draws something under them (on a dot grid, rows that do not all fit with their help show
-  only the chosen row's).
+  must end when the app draws something under them: they close up to fit (no closer than `SETTING_STEP_MIN`), and
+  on a dot grid, rows that do not all fit with their help show only the chosen row's.
 - `OFF_WORDS`: values drawn DIM ("Off", "Open", "Never", "off", "").
 
 Boxes over the screen (each darkens behind and returns its `pygame.Rect`):

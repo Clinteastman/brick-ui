@@ -343,14 +343,16 @@ def test_keyboard_long_input_fits_the_screen(look):
     assert text.startswith("...") and text.endswith("x_") and rect.right <= RIGHT, (text, rect)
 
 
+@pytest.mark.parametrize("count, bottom", [(8, 636), (6, 550)])
 @pytest.mark.parametrize("look", ["plain", "dotmatrix"])
-def test_settings_rows_end_above_bottom(screen, look):
-    """An app with something under its settings rows (Tape Deck's mini bar at 644) passes bottom=; eight rows
-    in dot-matrix then show only the chosen row's help, and nothing is drawn past it."""
-    rows = [("Row %d" % i, "On", "What row %d does." % i) for i in range(8)]
-    for cursor in (0, 7):
+def test_settings_rows_end_above_bottom(screen, look, count, bottom):
+    """An app with something under its settings rows (Tape Deck's mini bar at 644) passes bottom=; in dot-matrix
+    the rows then close up, or show only the chosen row's help, and nothing is drawn past it (6 rows at 550: the
+    rows fit only closer than the usual spacing)."""
+    rows = [("Row %d" % i, "On", "What row %d does." % i) for i in range(count)]
+    for cursor in (0, count - 1):
         p = Painter(screen, looks.make(look))
         p.trace = []
-        parts.settings(p, rows, cursor, bottom=636)
+        parts.settings(p, rows, cursor, bottom=bottom)
         texts = [r for kind, r, *_ in p.trace if kind == "text"]
-        assert len(texts) >= 16 and max(r.bottom for r in texts) <= 636
+        assert len(texts) >= 2 * count and max(r.bottom for r in texts) <= bottom
