@@ -140,6 +140,19 @@ def facets(ramp, cell: int = 6, light=(-1, -1)):
     return np.clip(np.asarray(ramp, np.float64) * (0.5 + 0.5 * facing) * 255, 0, 255).astype(np.uint8)
 
 
+def glints(height, smooth: float = 1.0, gain: float = 900.0, weight=None):
+    """A sheen map (uint8) of light caught by the edges: bright where the height map is steep (ribs, steps, the window's
+    frame, the outer wall), as light pipes through moulded plastic's edges. height: 2-D float array (height units);
+    gain: brightness for a slope of 1 (height units a pixel); weight: None, or a 2-D array (0..1) it is times."""
+    import numpy as np
+
+    gy, gx = np.gradient(gaussian(np.asarray(height, np.float64), smooth))
+    g = np.hypot(gx, gy) * gain
+    if weight is not None:
+        g = g * weight
+    return np.clip(g, 0, 255).astype(np.uint8)
+
+
 def load_height(path, scale: float = 1.0):
     """A height map at full depth (8 or 16 bits), as floats from 0 to scale."""
     import numpy as np

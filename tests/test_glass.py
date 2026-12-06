@@ -311,6 +311,10 @@ def test_glass_maps_bend_by_thickness_frost_and_dimples():
     assert dx[2, 0] > 0 and dx[2, 4] < 0 and abs(dx).max() <= 2
     lit = glass_maps.facets(np.ones((10, 10)), cell=5, light=(-1, 0))
     assert lit[2, 0] > lit[2, 4]  # the left side rises away from a light on the left: it faces it
+    step = np.zeros((10, 20))
+    step[:, 10:] = 1.0
+    g = glass_maps.glints(step, smooth=0, gain=400)
+    assert g[5, 9] > 100 and g[5, 2] == 0 and g[5, 17] == 0  # bright at the step only
 
 
 @pytest.mark.parametrize("haze_colour", [(128, 128, 128), None])

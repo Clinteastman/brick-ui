@@ -97,9 +97,15 @@ part is frosted, and how much), `glass_maps.textured(map / 255)` adds the dimple
 `glass_maps.dimples(map / 255)` the lenses, and `glass_maps.facets(map / 255)` a sheen map of the bumps' sides
 catching the light (add it to the sheen).
 
+Moulded clear plastic shows mostly by light: its edges, ribs and steps pipe light and read as bright lines.
+`glass_maps.glints(height)` makes a sheen map of that, bright where the height map is steep. A light `reflect=`
+with `fresnel` about 0.5 lights the big shapes' edges the same way, and `haze_colour` a light grey (not `None`) gives
+clear plastic its light cast instead of a grey one.
+
 For Tape Deck's clear shell: `--per-slope 320 --most 20 --smooth 3` with the thickness weight, the shell's frost map
-textured with `--cell 5`, dimples of 5 px, `frost_blur` 0 (off) and `frost_haze` 0.06, and facets plus bands as the
-sheen at 0.3. With numpy the bake costs the same as without the tuning; without numpy about twice as much (the
+textured with `--cell 5`, dimples of 5 px, `frost_blur` 0 (off) and `frost_haze` 0.06, `fresnel` 0.55 with
+`reflect` (200, 200, 200), `haze_colour` (226, 230, 234), and glints, facets and two narrow bands as the sheen at
+0.6. All of the light is worked out once, so it costs nothing in the bake. With numpy the bake costs the same as without the tuning; without numpy about twice as much (the
 bumps make many short runs).
 
 `sheen=` (greyscale) is light reflected off the face, added as `sheen_colour` x `sheen_amount` x the map.
