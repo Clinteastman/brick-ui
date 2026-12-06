@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.4.3, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.4.4, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, 
                       pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.4.3"`.
+`brick_ui.__version__` is `"0.4.4"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -74,12 +74,15 @@ Pictures:
   they show, as on the GPU path. `None`: the whole frame was drawn. After a COLOUR or DIMMER change or a new look, draw
   the whole frame again and pass `None`: colours are mapped by the look as they are drawn, so pixels left from before keep the old ones.
   `changed="auto"`: the app drew the whole frame, and the Painter works out what changed by comparing it with the
-  last frame (a checksum per band of 16 rows: about 3.5 ms a frame on the Brick, so use it for mostly still
+  last frame (a checksum per band of 16 rows: 3 to 5 ms a frame on the Brick, so use it for mostly still
   screens; see [the rule](speed-and-battery.md#when-the-app-draws-the-whole-frame-changedauto)). Nothing changed: nothing is finished, and `finish()`
   returns `False` (nothing to show; the surface holds the frame as drawn). Otherwise only the changed bands are
   finished, pixel for pixel as a whole finish, and it returns `True`. The first frame, and the first after a new
   look, COLOUR or DIMMER, is finished whole by itself. Things on top that move or change also make a frame show.
+  When more than half the frame changed, it is finished whole the normal way at once (no compare of columns, no
+  copies; the look drops its partial layers) and `moving` is `True`; the VFD glow then lags as without `"auto"`.
   See [partial frames](speed-and-battery.md#partial-frames).
+- `moving`: the last `"auto"` frame changed more than half the frame and was finished whole the normal way.
 - `changed_on_top()`: for `changed="auto"`: a picture on top was redrawn in place (the same object), so the next
   frame is shown even if nothing else changed.
 - `forget_auto()`: a frame was shown without `"auto"`, so the next `"auto"` frame is finished whole. `finish()` and
@@ -306,6 +309,8 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
   `redone`: the rects the last partial finish redid (`None` after a whole finish). `written(bounds)`: where the last
   `finish()` wrote on the frame: rects (none for plain), or `None` for all of it. The Painter uses it to put a live
   picture back only where the look wrote over it.
+- `rest()`: stop keeping layers for partial finishes until the next `finish(surface, changed)`; the next whole
+  finish is a normal one (the Painter calls it on a `"auto"` frame where most of the frame changed).
 - `can_redo(size)`: the next `finish(surface, changed)` on a frame of this size will redo only what the rects
   affect (each lined up on `GRID` and grown by `REACH`), not the whole frame.
 

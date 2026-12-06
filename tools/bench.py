@@ -175,6 +175,15 @@ def screen_auto_scroll(p: Painter, n: int):
     return "auto"
 
 
+def screen_auto_shift(p: Painter, n: int):
+    """The whole screen drawn each frame, the list moving down a few px each frame so most of the frame changes,
+    changed="auto": the case auto gives up on and finishes whole."""
+    p.header("Saved", right="12 firmwares")
+    parts.list_rows(p, ROWS, 2, top=TOP + n % 4 * 6)
+    p.footer([("a", "Install"), ("b", "Back")])
+    return "auto"
+
+
 def screen_auto_progress(p: Painter, n: int):
     """The whole screen drawn each frame, a progress bar moving a few px each frame, changed="auto"."""
     fm1_list(p, 2, n % 300 / 300)
@@ -190,6 +199,7 @@ def draw_partial(screen_name: str) -> bool:
 
 SCREENS = {"list": screen_list, "home": screen_home, "playing": screen_playing, "tape": screen_tape,
            "tape-colour": screen_tape_colour, "auto-idle": screen_auto_idle, "auto-scroll": screen_auto_scroll,
+           "auto-shift": screen_auto_shift,
            "auto-progress": screen_auto_progress}
 
 

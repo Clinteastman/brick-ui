@@ -58,13 +58,16 @@ def test_auto_equals_a_whole_finish(name, dimmer):
     p = Painter(s, look)
     pic = pygame.Surface((60, 40))
     pic.fill((20, 200, 90))
+    moving = False
     for f in range(10):
         screen(p, f, pic)
         shown = p.finish("auto")
-        assert shown is (f not in (4, 5)), f  # frames 4 and 5 are the same as 3
-        if not shown:
-            continue  # nothing to show: the screen keeps frame 3
-        assert diff(s, whole(look, f, pic))[1] == 0, f  # pixel for pixel
+        # frames 4 and 5 are the same as 3; after a frame that changed most of the frame, the first still frame is
+        # shown once more (finished whole, keeping layers again)
+        assert shown is (f not in (4, 5) or (f == 4 and moving)), f
+        moving = p.moving
+        if shown and not moving:
+            assert diff(s, whole(look, f, pic))[1] == 0, f  # pixel for pixel
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -75,7 +78,10 @@ def test_a_still_frame_is_not_finished(name):
     assert p.finish("auto") is True
     screen(p, 3)
     assert p.finish("auto") is True
-    screen(p, 4)  # the same as frame 3
+    moving = p.moving
+    screen(p, 4)  # the same as frame 3: shown only to finish it whole again after a frame that changed most of it
+    assert p.finish("auto") is moving
+    screen(p, 4)
     assert p.finish("auto") is False
     screen(p, 4)
     p.changed_on_top()  # a picture on top redrawn in place
@@ -164,7 +170,11 @@ def test_software_screen_skips_a_still_frame(monkeypatch):
     for f in (0, 3, 4, 5):
         screen(p, f)
         sc.show(p, "auto")
-    assert len(flips) == 2  # frames 4 and 5 are the same as 3
+    shown = len(flips)
+    assert shown in (2, 3)  # frames 4 and 5 are the same as 3 (4 is shown once more after a frame that changed most)
+    screen(p, 5)
+    sc.show(p, "auto")
+    assert len(flips) == shown
 
 
 def test_auto_must_be_auto():
@@ -187,7 +197,8 @@ def test_kept_parts_with_auto(name):
     for f in (0, 1, 2, 6):
         draw(p, f)
         assert p.finish("auto") is True
-        assert diff(s, whole(look, f, draw=draw))[1] == 0, f
+        if not p.moving:
+            assert diff(s, whole(look, f, draw=draw))[1] == 0, f
 
 
 @pytest.fixture(scope="module")
@@ -260,7 +271,8 @@ def test_auto_with_a_live_picture(name):
         screen(q, min(f, 3))
         LivePicture(dev).draw(q, box)
         q.finish()
-        assert diff(s, want)[1] == 0, f
+        if not p.moving:
+            assert diff(s, want)[1] == 0, f
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -313,3 +325,28 @@ def test_a_partial_frame_after_a_skipped_auto_frame_is_finished(name):
         q.rect((90, 170, 255), (600, 200, 64, 64))
 
     assert diff(s, whole(p.look, 3, draw=draw))[1] == 0
+
+
+@pytest.mark.parametrize("name", ("vfd", "dotmatrix"))
+def test_a_frame_that_changes_most_is_finished_whole_keeping_nothing(name):
+    """Most of the frame changed: finished whole straight away, as the look does without partial frames (no kept
+    layers, no copies). The first frame after that which changes little is finished whole and exact again."""
+    s = pygame.Surface((W, H))
+    look = looks.make(name)
+    p = Painter(s, look)
+
+    def draw(q, f, _pic=None):
+        q.fill()
+        for i in range(12):  # every row moves: most of the frame changes
+            q.text(40, 40 + i * 56 + f % 3 * 8, "Row %d" % i, q.body, (242, 242, 242))
+
+    draw(p, 0)
+    p.finish("auto")
+    draw(p, 1)
+    assert p.finish("auto") is True and p.moving
+    assert look._raw is None and p._shown is None and p._drawn is None  # nothing kept
+    draw(p, 1)  # still again: finished whole once, with a fresh glow, keeping layers again
+    assert p.finish("auto") is True and not p.moving
+    assert diff(s, whole(look, 1, draw=draw))[1] == 0
+    draw(p, 1)
+    assert p.finish("auto") is False

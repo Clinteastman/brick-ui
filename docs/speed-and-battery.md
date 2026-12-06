@@ -73,11 +73,15 @@ of each band of 16 rows from the last frame, checks the new frame against them, 
 - **some bands changed**: on the GPU path only those bands are sent. On the CPU path VFD and dot-matrix finish only
   the columns that changed in them (a partial finish), unless that would redo more than half the frame; plain has
   nothing to redo. Pixel for pixel the same as a whole finish (tests check it).
+- **more than half the frame changed** (the changed bands, grown by the look's reach): finished whole the normal
+  way at once. No compare of columns and no copies; VFD and dot-matrix stop keeping their partial layers. So a
+  moving frame costs a whole finish plus the check, and the VFD glow lags as without `"auto"` (redone every third
+  frame). The next frame that changes little is finished whole once more, to build the layers again.
 - **the first frame, or the first after a new look, COLOUR or DIMMER**: finished whole, by itself.
 
 **The rule:** use `"auto"` for screens that are mostly still (menus, an idle player, a progress bar). It is not
-worth it for a screen that scrolls or moves all the time: finding what changed costs about 3.5 ms a frame on the
-Brick (a checksum of the whole frame; the fastest of 13 ways timed, about what one frame copy costs), which is more
+worth it for a screen that scrolls or moves all the time: finding what changed costs 3 to 5 ms a frame on the
+Brick (a checksum of the whole frame, about 3.3 ms and the fastest of 13 ways timed, plus the bookkeeping), which is more
 than a plain finish or sending a whole frame to the GPU (2.9 ms). The app needs no
 `partial=True` and no rects. It must still draw the whole frame every time (the Painter compares all of it). A
 picture on top redrawn in place (the same object) is not seen by the compare: call `p.changed_on_top()`, and on the
