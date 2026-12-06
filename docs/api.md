@@ -229,7 +229,8 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
 - `prepare(size)`: make what the look needs for a screen size. `finish()` calls it on the first frame.
 - `finish(surface, changed=None)`: lay the look over a drawn frame. The Painter's `finish()` calls it. `changed`:
   the rects drawn since the last finish (see the Painter's `finish()`); the look redoes only what they affect.
-  A look of an app's own may keep `finish(surface)`; it is then always given the whole frame.
+  A look of an app's own may keep `finish(surface)`; it is then always given the whole frame, as drawn (the
+  Painter keeps a copy of it for that).
 - `GRID`: for a look that rewrites the frame, the cell size (px) its partial finish works in (VFD 32, dot-matrix
   8; 0 for plain). `start(surface, changed)`: the first step of such a look's `finish()`: keeps the frame as drawn
   and gives the rects to redo, or `None` for a whole finish. `raw()`: the frame as last drawn, kept by such a look

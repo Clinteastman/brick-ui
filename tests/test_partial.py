@@ -173,6 +173,32 @@ def test_a_look_of_the_apps_own_gets_the_whole_frame():
     assert s.get_at((5, 0))[:3] == (0, 0, 0)
 
 
+def test_an_apps_own_look_is_not_laid_over_finished_pixels_again():
+    class Lines(looks.Look):
+        name = "lines"
+
+        def finish(self, s):
+            for y in range(0, s.get_height(), 3):
+                s.fill((179, 179, 179), (0, y, s.get_width(), 1), special_flags=pygame.BLEND_MULT)
+
+    s = pygame.Surface((64, 48))
+    s.fill((200, 200, 200))
+    p = Painter(s, Lines())
+    p.finish()
+    once = s.copy()
+    p.finish([])
+    s.fill((200, 200, 200), (0, 30, 10, 10))  # drawn again, as the changed rect says
+    p.finish([pygame.Rect(0, 30, 10, 10)])
+    assert diff(s, once) == (0.0, 0)
+
+
+def test_dotmatrix_covers_a_size_that_is_not_whole_dots():
+    s = pygame.Surface((1025, 769))
+    s.fill((255, 255, 255))
+    looks.make("dotmatrix").finish(s)
+    assert s.get_at((1024, 768))[:3] != (255, 255, 255)
+
+
 def test_software_screen_passes_changed(monkeypatch):
     monkeypatch.setenv("BRICK_UI_RENDER", "software")
     screen = Screen.open(fullscreen=False)

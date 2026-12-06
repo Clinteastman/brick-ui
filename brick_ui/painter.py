@@ -35,6 +35,7 @@ class Painter:
         self.kept: list = []  # rects of the frame kept out of the look by finish()
         self._under: list = []  # (what was under, where) for each thing put on top in the last frame
         self._finished_by = None  # the look the last frame was finished with
+        self._raw = None  # the frame as drawn, for a look of the app's own on partial frames
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
 
     def font(self, size: int) -> Letters:
@@ -241,7 +242,22 @@ class Painter:
             raw = look.raw()
             if raw is not None:  # a kept part may be outside the rects, where s is already finished
                 kept = [(raw.subsurface(r).copy(), r) for _surf, r in kept]
+        elif _takes_changed(look):
+            look.finish(s)
         else:
+            # a look of the app's own that only takes the whole frame: keep the frame as drawn, so a partial
+            # frame is put back to as drawn (outside the rects it was finished) before the look goes over it
+            raw = self._raw
+            if rects is not None and raw is not None and raw.get_size() == s.get_size():
+                for r in rects:
+                    raw.blit(s, r, r)
+                s.blit(raw, (0, 0))
+                if self.kept:
+                    kept = [(raw.subsurface(r).copy(), r) for _surf, r in kept]
+            elif raw is None or raw.get_size() != s.get_size():
+                self._raw = s.copy()
+            else:
+                raw.blit(s, (0, 0))
             look.finish(s)
         for surf, at in kept:
             self._under.append((s.subsurface(at).copy(), at))

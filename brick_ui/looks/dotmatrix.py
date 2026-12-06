@@ -198,7 +198,7 @@ class DotMatrix(Look):
             blend_fill(self._glow, self._glow_colour(), pygame.BLEND_MULT)
             self._lit = self._coloured(pygame.Rect(0, 0, dw, dh))
             self._layers_ok = True
-            self._show(s, pygame.Rect(0, 0, dw, dh))
+            self._show(s, pygame.Rect(0, 0, dw, dh), whole=True)
             return
         bounds = s.get_rect()
         cells = areas.merge(areas.aligned(r, self.GRID, bounds) for r in rects)
@@ -232,10 +232,12 @@ class DotMatrix(Look):
             blend_fill(out, (v, v, v), pygame.BLEND_MULT)
         return out
 
-    def _show(self, s: pygame.Surface, d: pygame.Rect) -> None:
-        """The finished pixels of dots d: grown by nearest pixels, times the dot mask, plus the gaps."""
+    def _show(self, s: pygame.Surface, d: pygame.Rect, whole: bool = False) -> None:
+        """The finished pixels of dots d: grown by nearest pixels, times the dot mask, plus the gaps. whole: all of
+        s (a size that is not whole dots is still covered to its edge)."""
         g = pygame.Rect(d.x * PITCH, d.y * PITCH, d.w * PITCH, d.h * PITCH)
-        if g == s.get_rect():
+        if whole:
+            g = s.get_rect()
             pygame.transform.scale(self._lit, g.size, s)
         else:
             s.blit(pygame.transform.scale(self._lit.subsurface(d), g.size), g)
