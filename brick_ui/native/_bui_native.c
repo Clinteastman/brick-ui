@@ -90,6 +90,18 @@ static void mul_row(uint8_t *restrict d, const uint8_t *restrict s, const uint8_
     for (int i = 0; i < n; i++) d[i] = (uint8_t)((s[i] * m[i] + 255) >> 8);
 }
 
+/* in place: d = d x m / 255 (one pointer read and written, so restrict still holds) */
+static void mul_in(uint8_t *restrict d, const uint8_t *restrict m, int n) {
+    for (int i = 0; i < n; i++) d[i] = (uint8_t)((d[i] * m[i] + 255) >> 8);
+}
+
+static void add_in(uint8_t *restrict d, const uint8_t *restrict g, int n) {
+    for (int i = 0; i < n; i++) {
+        int v = d[i] + g[i];
+        d[i] = (uint8_t)(v > 255 ? 255 : v);
+    }
+}
+
 static void add_sat(uint8_t *restrict d, const uint8_t *restrict a, const uint8_t *restrict b, int n) {
     for (int i = 0; i < n; i++) {
         int v = a[i] + b[i];
@@ -118,14 +130,7 @@ static void lit_band(void *c, int y0, int y1) {
         const uint8_t *s = ROW(v->src, v->spitch, y) + v->x * 4;
         const uint8_t *m = ROW(v->mesh, v->mpitch, y % v->mrows) + v->x * 4;
         if (d == s) {
-            /* in place: through a row buffer, so the restrict helper is safe */
-            uint8_t tmp[4096 * 4];
-            int n = v->w * 4;
-            for (int o = 0; o < n; o += (int)sizeof tmp) {
-                int k = n - o < (int)sizeof tmp ? n - o : (int)sizeof tmp;
-                memcpy(tmp, s + o, (size_t)k);
-                mul_row(d + o, tmp, m + o, k);
-            }
+            mul_in(d, m, v->w * 4);
         } else {
             mul_row(d, s, m, v->w * 4);
         }
@@ -255,7 +260,7 @@ static void out_band(void *c, int y0, int y1) {
         const uint8_t *l = ROW(v->src, v->spitch, y) + v->x * 4;
         const uint8_t *g = full + (v->x - hx0 * 2) * 4;
         if (d == l) {
-            for (int i = 0; i < v->w * 4; i++) d[i] = sat(d[i] + g[i]);
+            add_in(d, g, v->w * 4);
         } else {
             add_sat(d, l, g, v->w * 4);
         }
@@ -264,6 +269,14 @@ static void out_band(void *c, int y0, int y1) {
     }
     free(half);
     free(full);
+}
+
+/* reuse frames: lit and out in one pass over each row (the glow is not worked out again) */
+static void lit_out_band(void *c, int y0, int y1) {
+    vfd_t *v = c;
+    for (int y = y0; y < y1; y++)
+        mul_in(ROW(v->dst, v->dpitch, y), ROW(v->mesh, v->mpitch, y % v->mrows), v->w * 4);
+    out_band(c, y0, y1);
 }
 
 /* dst = lit + comb grown 8x (to half size by vfd's rule, then each half pixel twice), then the wires (rows
@@ -295,6 +308,13 @@ EXPORT int vfd_whole(uint8_t *px, int pitch, int w, int h, uint8_t *copy, int cp
     memset(&v, 0, sizeof v);
     v.dst = px; v.dpitch = pitch; v.src = px; v.spitch = pitch; v.copy = copy; v.cpitch = cpitch;
     v.mesh = mesh; v.mpitch = mpitch; v.mrows = mrows; v.x = 0; v.w = w; v.sw = nw;
+    if (!glow && !copy) {  /* the glow kept from before: one pass, row by row */
+        v.comb = comb; v.compitch = compitch; v.cw = nw; v.ch = nh;
+        v.wire_first = wire_first; v.wire_step = wire_step > 0 ? wire_step : 1 << 30;
+        v.wire_keep = wire_keep; v.wire_light = wire_light;
+        bands(threads, lit_out_band, &v, 0, h, 2);
+        return 0;
+    }
     if (glow) {
         v.sums = calloc((size_t)nw * nh * 4, sizeof(uint32_t));
         if (!v.sums) return -2;

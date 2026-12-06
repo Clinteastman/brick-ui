@@ -7,7 +7,7 @@ passes its self-check, and in the pygame code they replace when not. Apps never 
   brick_ui/native/_bui_native-<machine>.so (.dll on Windows), <machine> one of aarch64, armv7hf, x86_64.
 - `status()` says which path is in use ("C (aarch64)" or "pure Python (why)"); it is logged once, at INFO on the
   "brick_ui" logger, the first time a look asks.
-- Threads: `threads()` is 1. While frames are late (the Pacer tells it: `late()`) it is 2 for the next frames,
+- Threads: `threads()` is 1. While frames are late (the Pacer tells it: `late()`, 3 in a row) it is 2,
   back to 1 after ON_TIME frames on time. The Brick's 4 cores share one clock, so more threads cost battery:
   they are only for a frame that would miss its slot. 4 never paid on the Brick (measured Dec 2026).
 - Each look checks its own C against its pygame code once (self-check) before using it, and goes on in Python
@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 VERSION = 1  # the C's bn_version() this Python expects
 ON_TIME = 60  # frames on time before going back to one thread
+LATE_IN_A_ROW = 3  # late frames in a row before a second thread
 LOG = logging.getLogger("brick_ui")
 
 _lib = None
@@ -34,6 +35,7 @@ _tried = False
 _logged = False
 _threads = 1
 _on_time = 0
+_late = 0
 _failed: set = set()  # kernels whose self-check failed
 _checks: dict = {}  # kernel: its self-check passed (run once)
 
@@ -135,12 +137,17 @@ def threads() -> int:
 
 
 def late(is_late: bool) -> None:
-    """Called once a moving frame: whether the last frame missed its slot. Late: 2 threads; ON_TIME frames on
-    time: back to 1."""
-    global _threads, _on_time
+    """Called once a moving frame: whether the last frame missed its slot. LATE_IN_A_ROW late frames: 2 threads;
+    ON_TIME frames on time: back to 1. (One late frame is often the system, not the frame's own work.)"""
+    global _threads, _on_time, _late
     if is_late:
-        _threads, _on_time = 2, 0
-    elif _threads > 1:
+        _late += 1
+        _on_time = 0
+        if _late >= LATE_IN_A_ROW:
+            _threads = 2
+        return
+    _late = 0
+    if _threads > 1:
         _on_time += 1
         if _on_time >= ON_TIME:
             _threads, _on_time = 1, 0
@@ -148,10 +155,10 @@ def late(is_late: bool) -> None:
 
 def reset(env: str | None = None) -> None:
     """Load again (tests): env sets BRICK_UI_NATIVE first ("none" for pure Python), None leaves it."""
-    global _lib, _why, _tried, _logged, _threads, _on_time
+    global _lib, _why, _tried, _logged, _threads, _on_time, _late
     if env is not None:
         os.environ["BRICK_UI_NATIVE"] = env
-    _lib, _why, _tried, _logged, _threads, _on_time = None, None, False, False, 1, 0
+    _lib, _why, _tried, _logged, _threads, _on_time, _late = None, None, False, False, 1, 0, 0
     _failed.clear()
     _checks.clear()
 

@@ -42,8 +42,8 @@ finish, about 1 on average, which the eye cannot see. Tests hold both to that bo
 
 The C runs on one core. The Brick's four cores share one clock, so spreading a frame over more cores makes it
 quicker but costs more battery (measured: 4 threads used 10 to 25% more CPU time than 1 for the same frames). So
-the [Pacer](pacer.md) tells the native core when a moving frame was late, and only then does it use a second
-thread, until 60 frames in a row are on time again. Four never paid on the Brick.
+the [Pacer](pacer.md) tells the native core when moving frames are late (three in a row), and only then does it
+use a second thread, until 60 frames in a row are on time again. Four never paid on the Brick.
 
 ## Libraries in each release
 

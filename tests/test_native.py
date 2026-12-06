@@ -158,6 +158,9 @@ def test_no_library_is_pure_python(tmp_path):
 def test_threads_go_to_two_when_late_and_back():
     native.reset()
     assert native.threads() == 1
+    for _ in range(native.LATE_IN_A_ROW - 1):
+        native.late(True)
+    assert native.threads() == 1  # one or two late frames: not yet
     native.late(True)
     assert native.threads() == 2
     for _ in range(native.ON_TIME - 1):
@@ -174,8 +177,9 @@ def test_pacer_tells_native_when_late(monkeypatch):
     now = [0.0]
     pacer = Pacer(fps=30, clock=lambda: now[0])
     assert pacer.due(moving=True)
-    now[0] = 0.1  # three slots later: that frame was late
-    assert pacer.due(moving=True)
+    for _ in range(native.LATE_IN_A_ROW):
+        now[0] += 0.1  # three slots later: that frame was late
+        assert pacer.due(moving=True)
     assert native.threads() == 2
     native.reset()
 
