@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (December 2026)
+
+- **GPU path**: `brick_ui.screen.Screen` opens the display with SDL's renderer and does each look's finish on the
+  GPU (`brick_ui.gpu`). It falls back to the CPU path when there is no accelerated renderer; `BRICK_UI_RENDER`
+  forces `gpu` or `software`. Only changed parts are sent when the app passes `changed=`. On the Brick VFD and
+  dot-matrix are 2 to 3 times faster (list screen 57 to 59 fps against 22 to 32), and cost about the same as plain.
+- **Warp, quad and shadow**: `p.warp(picture, rows)` draws a picture as a card turned in 3D, in strips;
+  `p.quad()` and `p.shadow()` go with it. All sit on top of the look, on both paths (`brick_ui.ontop`).
+- **Bench**: `tools/bench.py --render gpu|software`, `tools/refresh.py` (the screen's own frame rate), and
+  `tools/brick_bench.sh` to run both as a Port. Brick results are in `bench/`.
+
 ## 0.2.0 (December 2026)
 
 The first public version.
