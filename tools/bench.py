@@ -171,7 +171,8 @@ def cpu_mhz() -> float | None:
 def run_way(screen, look_name: str, way: str, seconds: float, flip: bool) -> dict:
     """Run one way (idle, scrolling, animating) for seconds with the Pacer, sampling twice a second."""
     look = looks.make(look_name)
-    p = Painter(screen, look)
+    shown = None if isinstance(screen, pygame.Surface) else screen
+    p = Painter(screen if shown is None else shown.surface, look)
     pacer = Pacer(look)
     moving = way == "animating"
     sel, next_press = 0, 0.0
@@ -188,9 +189,12 @@ def run_way(screen, look_name: str, way: str, seconds: float, flip: bool) -> dic
                 screen_home(p, pacer.drawn)
             else:
                 screen_list(p, pacer.drawn, sel)
-            p.finish()
-            if flip:
-                pygame.display.flip()
+            if shown is not None:
+                shown.show(p)
+            else:
+                p.finish()
+                if flip:
+                    pygame.display.flip()
         if now - last >= 0.5:
             last = now
             samples.append((battery()["mw"], cpu_mhz()))

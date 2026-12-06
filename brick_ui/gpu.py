@@ -168,8 +168,16 @@ class DotFinish(Finish):
         self.mask.draw()
 
 
-FINISHES = {"vfd": VfdFinish, "dotmatrix": DotFinish}
+FINISHES = {"plain": Finish, "vfd": VfdFinish, "dotmatrix": DotFinish}
+
+
+def on_gpu(look) -> bool:
+    """Whether the look has a GPU finish here. Any other look (one an app made itself) is finished on the CPU by
+    its own finish(), then shown as it is, so it looks the same on both paths."""
+    from .looks import DotMatrix, Look, Vfd
+
+    return look.name in FINISHES and type(look) is {"plain": Look, "vfd": Vfd, "dotmatrix": DotMatrix}[look.name]
 
 
 def finish_for(renderer, look, size) -> Finish:
-    return FINISHES.get(look.name, Finish)(renderer, look, size)
+    return FINISHES[look.name](renderer, look, size) if on_gpu(look) else Finish(renderer, look, size)

@@ -68,3 +68,26 @@ def test_gpu_sends_only_what_changed(gpu_screen):
     assert shot.get_at((110, 10))[:3] == (0, 0, 0)  # not sent yet
     gpu_screen.compose(p)
     assert gpu_screen.grab().get_at((110, 10))[:3] == (0, 200, 0)
+
+
+def test_a_look_of_the_apps_own_keeps_its_finish_on_the_gpu(gpu_screen):
+    class Stripes(looks.Look):
+        name = "stripes"
+
+        def finish(self, s):
+            for y in range(0, s.get_height(), 4):
+                s.fill((0, 0, 0), (0, y, s.get_width(), 1))
+
+    p = Painter(gpu_screen.surface, Stripes())
+    p.fill((200, 200, 200))
+    gpu_screen.compose(p)
+    shot = gpu_screen.grab()
+    assert shot.get_at((50, 0))[:3] == (0, 0, 0)
+    assert shot.get_at((50, 1))[:3] != (0, 0, 0)
+
+
+def test_power_bench_runs_through_a_screen(gpu_screen, monkeypatch):
+    import bench
+
+    r = bench.run_way(gpu_screen, "vfd", "animating", 0.3, True)
+    assert r["frames"] > 0

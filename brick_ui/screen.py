@@ -128,6 +128,9 @@ class Screen:
         from . import gpu
 
         kept = [(r, self.surface.subsurface(r).copy()) for r in p.kept if r.w and r.h]
+        if not gpu.on_gpu(p.look):
+            p.look.finish(self.surface)  # a look of the app's own: its CPU finish, then the whole frame
+            changed = None
         if changed is None:
             self.frame.update(self.surface)
         else:

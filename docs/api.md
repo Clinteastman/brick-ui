@@ -135,6 +135,8 @@ The looks' finish done on the GPU (`Screen` uses it; apps do not call it).
 - `Finish(renderer, look, size)`: plain (the frame as it is). `draw(frame)` draws it; `stale(look, size)` says it
   must be made again. `VfdFinish` and `DotFinish` do the VFD and dot-matrix.
 - `finish_for(renderer, look, size)`: the right one for a look. `FINISHES` maps look names to them.
+- `on_gpu(look)`: whether the look is finished on the GPU (plain, vfd and dotmatrix themselves). A look an app made
+  is finished on the CPU by its own `finish()`, then shown, so it looks the same on both paths.
 - `NONE`, `BLEND`, `ADD`, `MOD`: SDL blend modes.
 
 ## brick_ui.ontop
