@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (December 2026)
+## 0.6.0 (December 2026)
 
 - **Native core** (`brick_ui.native`, [docs/native.md](docs/native.md)): the looks' pixel work in C, one small
   library a machine (`brick_ui/native/_bui_native-<machine>.so`), loaded with ctypes. First: the VFD finish on the
