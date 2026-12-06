@@ -204,3 +204,39 @@ def test_no_text_drawn_over_text_at_any_pitch(scene, pitch):
     p.fill()
     gallery.SCENES[scene](p)
     assert overlapping_text(p.trace) == []
+
+
+@pytest.mark.parametrize("pitch", dm.PITCHES)
+def test_cell_map_on_a_dot_grid_has_even_cells_and_its_legend_fits(pitch):
+    from brick_ui import parts
+    from brick_ui.style import RIGHT
+
+    p = Painter(pygame.Surface((W, H)), dm.DotMatrix(pitch=pitch))
+    p.fill()
+    p.trace = []
+    parts.cell_map(p, [2] * 120 + [0] * 136)
+    cells = [r for kind, r, *rest in p.trace if kind in ("fill", "edge")][:256]  # then the legend's swatches
+    assert len({(r.w, r.h) for r in cells}) == 1, {(r.w, r.h) for r in cells}
+    assert len({b.x - a.x for a, b in zip(cells, cells[1:]) if b.y == a.y}) == 1
+    words = [r for kind, r, *rest in p.trace if kind == "text"]
+    assert words and all(r.right <= RIGHT for r in words), words
+
+
+def test_a_box_over_the_chosen_row_ends_its_mark():
+    """A toast over settings with the first row chosen: the toast's lines are its own, not the row's (they went
+    dark, off, as the inverse bar's letters do)."""
+    from brick_ui import parts
+
+    look = looks.make("dotmatrix")
+    s = pygame.Surface((W, H))
+    p = Painter(s, look)
+    p.fill()
+    p.trace = []
+    parts.settings(p, [("Name %d" % i, "On", "What it does.") for i in range(8)], 0)
+    box = parts.toast(p, "Saved the firmware to the Brick and the FM-1, checked it twice over, and kept a copy of the old one.")
+    assert not any(m[0].colliderect(box) for m in p._marks)
+    lines = [r for kind, r, *rest in p.trace if kind == "text" and box.contains(r)]
+    assert len(lines) >= 3
+    unlit = sum(look.unlit_drawn())
+    for r in lines:
+        assert max(sum(s.get_at((x, y))[:3]) for x in range(r.x, r.right) for y in range(r.y, r.bottom)) > unlit

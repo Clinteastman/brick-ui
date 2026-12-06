@@ -38,6 +38,10 @@
   the chosen bar holds the help line too (inverse, a dot round both) and never reaches the next row (with eight
   settings it turned the next one inverse too). When every help line cannot fit (more than eight rows), only the
   chosen row shows its help.
+- `parts.cell_map` on a dot grid: cells and gaps of whole dots (they came out uneven), and the legend wraps
+  instead of running off the screen.
+- `Painter.box()` ends the chosen mark of a row it covers, so a toast's lines over the chosen row are not drawn
+  as the inverse bar's (off) letters.
 - The keyboard's long input keeps as much of its end as fits (dot letters are wider; the cursor was cut off).
 - **Text draws faster in every look**: the Painter keeps pixel letters colour-keyed and run-length coded instead of
   with per-pixel alpha (the same pixels; a line of big letters blits about 7 times faster on a PC). On the Brick

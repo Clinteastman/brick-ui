@@ -501,16 +501,21 @@ CELL_LEGEND = ((1, "read"), (2, "wrote"), (3, "same"), (5, "retry"))
 def cell_map(p: Painter, states, x0: int | None = None, y0: int = TOP + 8, cols: int = 16, size: int = 22,
              gap: int = 4, marks=CELL_MARKS, legend=CELL_LEGEND) -> None:
     """A map of cells (the FM-1 flash: 16 x 16 sectors), each marked by its state, with a legend under it."""
+    n = p.look.snap
+    if n > 1:  # on a dot grid: cells and gaps of whole dots, so every cell comes out the same
+        size, gap = max(n, round(size / n) * n), max(n, round(gap / n) * n)
     if x0 is None:
         x0 = RIGHT - cols * (size + gap) + gap
-    for n, state in enumerate(states):
-        x, y = x0 + (n % cols) * (size + gap), y0 + (n // cols) * (size + gap)
+    for i, state in enumerate(states):
+        x, y = x0 + (i % cols) * (size + gap), y0 + (i // cols) * (size + gap)
         colour, width = marks[min(state, len(marks) - 1)]
         p.rect(colour, (x, y, size, size), width)
     rows = -(-len(states) // cols)
     x, y = x0, y0 + rows * (size + gap) + 14
     for state, word in legend:
         colour, width = marks[state]
+        if x > x0 and x + 24 + p.width(word, p.small) > RIGHT:  # no room left on this line (wider dot letters)
+            x, y = x0, y + line_step(p, p.small, 24)
         p.rect(colour, (x, y, 14, 14), width)
         x += 24 + p.text(x + 24, y, word, p.small, DIM) + 22
 

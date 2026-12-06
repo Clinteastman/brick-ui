@@ -330,6 +330,8 @@ class Painter:
 
     def box(self, rect, edge=AMBER) -> None:
         """A black box with a 2 px edge (amber by default)."""
+        covered = self._snapped(pygame.Rect(rect))
+        self._marks = [m for m in self._marks if not m[0].colliderect(covered)]  # a chosen row under it ends here
         self.rect(BG, rect)
         self.rect(edge, rect, 2)
 
