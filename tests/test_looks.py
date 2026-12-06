@@ -84,10 +84,20 @@ def test_vfd_lower_dimmer_is_darker_at_every_step():
 
 def test_mesh_tile_repeats_and_has_holes_and_wire():
     tile = vfd.mesh_tile()
-    assert tile.get_width() == vfd.MESH_PITCH
+    assert tile.get_width() == vfd.MESH_PITCH * vfd.mesh_across()
     values = {tile.get_at((x, y))[0] for x in range(tile.get_width()) for y in range(tile.get_height())}
     assert max(values) > 200  # holes let light through
     assert min(values) < 120  # the wire between holds it back (30%, softened by averaging)
+
+
+@pytest.mark.parametrize("pitch", [3, 4.5, 6])
+def test_mesh_tile_at_other_pitches_repeats_in_whole_px(monkeypatch, pitch):
+    monkeypatch.setattr(vfd, "MESH_PITCH", pitch)
+    tile = vfd.mesh_tile()
+    assert tile.get_width() == round(pitch * vfd.mesh_across())
+    assert tile.get_height() == vfd.mesh_rows()
+    values = {tile.get_at((x, y))[0] for x in range(tile.get_width()) for y in range(tile.get_height())}
+    assert max(values) > 200 and min(values) < 120
 
 
 def lit_block(look, dimmer_colour=INK):

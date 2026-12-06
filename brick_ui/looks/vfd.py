@@ -38,7 +38,7 @@ WARM = (255, 120, 50)
 GHOST = (48, 52, 50)  # unlit segments as they end up on screen
 GHOST_DRAWN = (22, 24, 23)  # drawn this dark, as the mesh and glow lift it to about GHOST
 GLASS = (8, 11, 12)
-MESH_PITCH = 3  # px between the mesh's holes on screen
+MESH_PITCH = 3  # px between the mesh's holes on screen (halves work too, as 4.5: the tile is then two holes wide)
 MESH_HOLE = 0.44  # hole size, as a share of the pitch
 MESH_WIRE = 0.3  # how much light the wire between the holes lets through
 MESH_ROWS = 30  # the mesh is worked out for this many hex rows, then repeated down the screen
@@ -87,15 +87,23 @@ def mesh_for(w: int, h: int) -> tuple[pygame.Surface, float]:
     return _MESH[(w, h)]
 
 
+def mesh_across() -> int:
+    """How many holes across the mesh takes to repeat in whole px: 1, or 2 for a pitch of a half (4.5 px)."""
+    k = 1
+    while abs(MESH_PITCH * 2 * k - round(MESH_PITCH * 2 * k)) > 1e-9 or round(MESH_PITCH * 2 * k) % 2:
+        k += 1
+    return k
+
+
 def mesh_tile() -> pygame.Surface:
-    """One repeat of the hex mesh as a grey surface to multiply by: MESH_PITCH wide, MESH_ROWS hex rows tall.
-    Worked out at twice the size for soft edges, then averaged down."""
+    """One repeat of the hex mesh as a grey surface to multiply by: MESH_PITCH x mesh_across() wide, MESH_ROWS hex
+    rows tall. Worked out at twice the size for soft edges, then averaged down."""
     s = 2
     pitch = MESH_PITCH * s
     band = round(MESH_ROWS * pitch * math.sqrt(3) / 2)
     band += band % 2  # even, so it halves cleanly
     rowh = band / MESH_ROWS
-    w2 = pitch  # the pattern repeats every pitch across (odd rows shift by half a pitch)
+    w2 = round(pitch * mesh_across())  # the pattern repeats every pitch across (odd rows shift by half a pitch)
     grey = [[0.0] * w2 for _ in range(band)]
     for y in range(band):
         for x in range(w2):

@@ -667,6 +667,7 @@ You do not call these from an app. They are listed for people working on a look.
 - `light_level(rgb)`: how brightly a colour lights, and whether it is warm.
 - `phosphor(level, warm, light=1.0, lit=PHOSPHOR, accent=WARM)`: the colour a segment glows at a level.
 - `mesh_tile()`, `mesh_for(w, h)`: the hex mesh, made once a run. `mesh_rows()`: how many rows it takes to repeat.
+  `mesh_across()`: how many holes across it takes to repeat in whole px (1, or 2 when `MESH_PITCH` is a half, as 4.5).
 - `CHECK_MAX`, `CHECK_MEAN`: how far the native core's finish may be from the pygame one (its self-check and tests).
 - `tiled(tile, w, h)`: a tile repeated over w x h.
 - `glass_surface(w, h, glass=GLASS)`: the glass behind the segments.
