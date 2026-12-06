@@ -243,38 +243,49 @@ class Painter:
 
     def forget_auto(self) -> None:
         """A frame was shown without "auto": the next "auto" frame is finished whole."""
-        self._drawn = self._shown = self._tops = None
+        self._drawn = self._shown = self._tops = self._sums = None
         self._live = []
 
-    def auto(self):
+    def auto(self, exact: bool | None = None):
         """For changed="auto": compare the frame just drawn (all of it) with the last one. Returns the rects that
         differ, None when the whole frame must be finished (the first frame, a new look, COLOUR, DIMMER or size),
-        or False when nothing changed at all (nothing on top either): no finish or show is needed."""
+        or False when nothing changed at all (nothing on top either): no finish or show is needed.
+
+        Each band of 16 rows has a checksum kept from the last frame, so only the new frame is read (3.5 ms on the
+        Brick). exact: also find the columns that changed in each changed band, which needs a copy of the last
+        frame as drawn; worth it only for a look that redoes a partial finish (VFD and dot-matrix on the CPU).
+        Without it the rects are whole-width bands. None: exact for such a look."""
         s, look = self.s, self.look
-        key = (look, look.preset, look.dimmer, s.get_size())
+        if exact is None:
+            exact = bool(look.GRID) and _takes_changed(look)
+        key = (look, look.preset, look.dimmer, s.get_size(), exact)
         tops = tuple(_top_key(t) for t in self.over) + tuple(("k",) + tuple(r) for r in self.kept)
         same_tops, self._tops = tops == self._tops, tops
         self._tops_seen = list(self.over)  # kept alive, so a new picture cannot get an old one's id
         sums = areas.sums(s)
-        if self._drawn is None or key != self._drawn_for or self._drawn.get_size() != s.get_size():
-            self._drawn = s.copy()
+        live = [(t.picture, pygame.Rect(t.at)) for t in self.over if getattr(t, "live", False)]
+        if self._sums is None or key != self._drawn_for or len(sums) != len(self._sums):
+            self._drawn = s.copy() if exact else None
             self._drawn_for = key
             self._sums = sums
-            self._live = [(t.picture, pygame.Rect(t.at)) for t in self.over if getattr(t, "live", False)]
+            self._live = live
             self._show_next = False
             return None
         bands = [i for i, (a, b) in enumerate(zip(sums, self._sums)) if a != b]
         self._sums = sums
-        rects = areas.diff(s, self._drawn, bands=bands) if bands else []
+        if exact:
+            rects = areas.diff(s, self._drawn, bands=bands) if bands else []
+            for r in rects:
+                self._drawn.blit(s, r, r)
+        else:
+            w, h = s.get_size()
+            rects = areas.merge([pygame.Rect(0, i * BAND, w, min(BAND, h - i * BAND)) for i in bands], tight=True)
         # a live picture that moved, came or went: the frame under its box is drawn dark only while it shows there,
         # so its old and new boxes are changed even where the frame as drawn is the same
-        live = [(t.picture, pygame.Rect(t.at)) for t in self.over if getattr(t, "live", False)]
         moved = ([at for pic, at in live if (pic, at) not in self._live]
                  + [at for pic, at in self._live if (pic, at) not in live])
         self._live = live
         rects += areas.clipped(moved, s.get_rect())
-        for r in rects:
-            self._drawn.blit(s, r, r)
         if not rects and same_tops and not self._show_next:
             return False
         self._show_next = False
@@ -534,6 +545,7 @@ def steps(p: Painter, trail, step: int) -> None:
 _PICTURES: dict = {}
 
 
+BAND = 16  # rows in each band changed="auto" compares (areas.sums, areas.diff)
 AUTO_WHOLE = 0.5  # changed="auto" finishes the whole frame once a partial finish would redo more than this part
 
 

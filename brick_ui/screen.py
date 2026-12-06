@@ -152,7 +152,7 @@ class Screen:
         if auto:
             if changed != "auto":
                 raise ValueError("changed is None, a list of rects or \"auto\", not %r" % changed)
-            changed = p.auto()
+            changed = p.auto(exact=False)  # the GPU does the look: only the changed bands are sent
             if changed is False:
                 pending = {key for key, got in self._pictures.items() if got[2] is not None}
                 if self._glow_owed:

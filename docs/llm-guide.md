@@ -73,7 +73,9 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
   show. A picture on top that you redraw in place: `screen.changed(surf)`, not `screen.forget(surf)`.
   After a new look, COLOUR or DIMMER, draw the whole frame again and pass no `changed=` (colours are mapped as
   they are drawn).
-- **When the app draws the whole frame each time and does not track what changed**, pass `changed="auto"`:
+- **When the app draws the whole frame each time, does not track what changed, and the screen is mostly still**
+  (a menu, an idle player, a progress bar), pass `changed="auto"`. Not for a screen that scrolls every frame: the
+  check costs about 3.5 ms a frame on the Brick:
   `screen.show(p, "auto")` (or `p.finish("auto")`). The Painter compares the frame with the last one, finishes
   only the changed bands, and shows nothing when nothing changed. A picture on top redrawn in place (same object):
   call `p.changed_on_top()` (and `screen.changed(surf)` on the GPU path).

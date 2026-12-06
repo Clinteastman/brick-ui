@@ -299,6 +299,8 @@ Things to know:
   `p.changed_on_top()` after it changes (and `screen.changed(surf)` on the GPU path). A picture that moves, or a
   new picture object, is seen by itself.
 - Still use the Pacer: `"auto"` saves the finish and the flip, not the drawing.
+- Use it for mostly still screens. Finding what changed costs about 3.5 ms a frame on the Brick, so a screen that
+  scrolls every frame is cheaper drawn whole (see [speed and battery](speed-and-battery.md)).
 
 ## Add a new look
 

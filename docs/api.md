@@ -74,7 +74,8 @@ Pictures:
   they show, as on the GPU path. `None`: the whole frame was drawn. After a COLOUR or DIMMER change or a new look, draw
   the whole frame again and pass `None`: colours are mapped by the look as they are drawn, so pixels left from before keep the old ones.
   `changed="auto"`: the app drew the whole frame, and the Painter works out what changed by comparing it with the
-  last frame (in bands of 16 rows, about 0.2 ms on a PC). Nothing changed: nothing is finished, and `finish()`
+  last frame (a checksum per band of 16 rows: about 3.5 ms a frame on the Brick, so use it for mostly still
+  screens; see [the rule](speed-and-battery.md#when-the-app-draws-the-whole-frame-changedauto)). Nothing changed: nothing is finished, and `finish()`
   returns `False` (nothing to show; the surface holds the frame as drawn). Otherwise only the changed bands are
   finished, pixel for pixel as a whole finish, and it returns `True`. The first frame, and the first after a new
   look, COLOUR or DIMMER, is finished whole by itself. Things on top that move or change also make a frame show.
@@ -83,7 +84,8 @@ Pictures:
   frame is shown even if nothing else changed.
 - `forget_auto()`: a frame was shown without `"auto"`, so the next `"auto"` frame is finished whole. `finish()` and
   `screen.show()` call it themselves.
-- `auto()`: the step of `finish("auto")` that compares the frame: the rects that changed, `None` for a whole
+- `auto(exact=None)`: the step of `finish("auto")` that compares the frame (`exact`: find the changed columns
+  too, for VFD and dot-matrix on the CPU; else whole-width bands): the rects that changed, `None` for a whole
   finish, or `False` when nothing changed. `screen.show(p, "auto")` uses it on the GPU path.
 
 A picture turned in 3D, on top of the look like colour pictures (see `brick_ui.ontop`):
@@ -130,7 +132,8 @@ Helpers for parts of the screen (rects), used by partial finishes and texture up
 - `clipped(rects, bounds)`: the rects inside bounds, empty ones left out.
 - `merge(rects)`: rects that overlap or touch joined into the box round them, until none do.
 - `minus(r, others)`: the parts of `r` outside every rect in `others`.
-- `diff(a, b, band=16, chunk=64)`: where two surfaces of the same size differ: bands `band` rows tall, each cut
+- `sums(s, band=16)`: a checksum (crc32) of each band of `band` rows, read in place.
+- `diff(a, b, band=16, chunk=64, bands=None)`: where two surfaces of the same size differ: bands `band` rows tall, each cut
   down to the columns that differ (in steps of `chunk` px). `[]` when they are the same; the whole rect when their
   sizes or layouts differ.
 - `aligned(r, step, bounds)`: `r` grown out to whole cells of a `step` px grid. `grown(r, by, bounds)`: `r` grown
