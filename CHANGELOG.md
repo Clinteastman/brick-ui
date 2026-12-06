@@ -1,7 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (December 2026)
 
+- **Partial frames on the CPU path**: `p.finish(changed=[rects])`, `screen.show(p, changed)` on the software path
+  and `look.finish(s, changed)` redo only what the changed rects affect. VFD and dot-matrix keep their layers
+  between frames (the frame as drawn, the frame through the mesh or the dot grid, the small glows), bring them up
+  to date under each rect and rebuild the finished pixels in the rect grown by the glow's reach. The result is the
+  same as finishing the whole frame, pixel for pixel. The first frame, and the first after a new look, COLOUR or
+  DIMMER, is finished whole; the app draws that frame whole too, as colours are mapped when drawn. Things on top are added every frame they show, as on the GPU path.
+  `Painter(surface, look, partial=True)` says the app will pass `changed=`; only then do whole frames keep a copy
+  of the frame (3.6 ms on the Brick), so apps that draw whole frames pay nothing.
+- **GPU: pictures changed in place**: `screen.changed(surf, rects=None)` sends a kept picture's new pixels into
+  its own texture (only the rects, merged, if given) instead of `forget()` and a new texture each frame.
+- **`brick_ui.areas`**: rect helpers (merge, minus, aligned, grown, and `up`, a smooth grow that can be done one
+  part at a time).
+- The VFD glow and the dot-matrix glow are grown with that `up` (pixel centres where they were; the edge one
+  pixel shorter), so a part of the glow can be redone exactly.
+- **Bench**: `tape` and `tape-colour` screens, like Tape Deck's playing screen, passing `changed=`.
 - **Glass**: `brick_ui.glass` shows what is behind thick glass or clear plastic (a cassette shell, cover glass, a
   CRT's bulge, a lens). A greyscale height map's slope bends the view; its thickness adds blur, tint, haze and a
   faint ghost of the second face; steep edges darken and catch the light. The view is baked once and re-baked by
@@ -18,6 +33,40 @@
   steps, so a step stays near a millisecond (it reached 9.7 ms a frame on the Brick with the tuned shells).
   The tuned shells' Brick numbers are in `bench/` and `docs/glass.md`.
 - Gallery: a `glass` scene.
+- **Pacer, run as a Port**: with EmulationStation paused the Brick's `present()` often returns before the vsync
+  (the driver queues the frame), so frames could start early and run at 43 to 51 a second at the 30 cap. The Pacer
+  now keeps a floor (no moving frame starts sooner than one interval after the last, less 1.5 ms) and a long-run
+  budget (0.99 of an interval a frame, at most 1.5 ms of credit). Measured as a Port: 28.3 to 30 frames a second,
+  33 ms apart.
+- **Bench**: `--capped` draws from frame 0, so the `tape` screens set themselves up (whole first frame) as an app
+  does. The Brick's before and after numbers at the 30 cap are in `bench/brick-port-capped-2026-12-06.md`.
+- **Docs**: the README gives the speed per look and path; a new example, `examples/glass_shell.py`, and a cookbook
+  recipe show a clear shell over a background with `Screen` and partial frames; `speed-and-battery.md` has the
+  0.3.1 against 0.4.1 numbers at the 30 cap and the partial-frame numbers; `llms.txt` and the LLM guide name
+  `Screen`, `FRAME_RATE`, partial frames and `screen.ready()`.
+
+## 0.4.0 (December 2026)
+
+- **30 frames a second by default, set in one place**: `style.FRAME_RATE` (30) is the Pacer's default cap for
+  moving screens. An app that wants 60 sets `brick_ui.style.FRAME_RATE = 60` once at start, or passes
+  `Pacer(fps=60)`. `FPS_MOVING` stays as the same number for older apps.
+- **Paced to the vsync**: `Pacer(look, screen=screen)` with a `Screen` on the GPU path lands moving frames on every
+  second refresh of a 60 Hz panel, evenly spaced, with no judder even when the panel runs at 59.7 or 60.3 Hz or
+  frames take very different times (a quick frame's present is held for its own vsync).
+  `Screen` gains `refresh`, `shown_at`, `ready_at` and `hold_until`; `screen.refresh_rate()` and `pacer.synced()` are new.
+- **Dot-matrix and VFD faster on the CPU**: blended `fill()`s are done as blits of a kept solid surface
+  (`looks.base.blend_fill`; on the Brick a blended fill is about 8 times slower than a blended blit), and the
+  dot-matrix gaps are one alpha blend instead of a multiply and an add. On the Brick the dot-matrix finish went from
+  43.5 to 32.9 ms (faster than 0.3.0 too), VFD from 17.7 to 16.1 ms.
+- **Cheaper frames**: still line pictures are drawn once and kept (a tight colour-keyed copy, fast to blit on the
+  Brick); the VFD's GPU finish draws its wires as two textures instead of two fills per wire, and redoes its glow
+  every third frame (or at once after `look.changed()`), as the CPU finish does.
+- **Fixes**: `p.picture()` of a surface with alpha no longer fails on the GPU path (no display mode there, so
+  no `convert_alpha()`); apps load pictures with `screen.ready(surf)` instead. `footer()` never draws a hint cut
+  off: it tightens the gap, then drops hints from the end. The row picture placeholder spaces its two lines by the
+  look's own letter height (they overlapped under dot-matrix).
+- **Bench**: `tools/bench.py --capped [--fps N]` runs each look and screen at the cap and gives ms a frame, CPU %
+  and the spacing of frames.
 
 ## 0.3.0 (December 2026)
 

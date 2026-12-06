@@ -91,3 +91,15 @@ def test_power_bench_runs_through_a_screen(gpu_screen, monkeypatch):
 
     r = bench.run_way(gpu_screen, "vfd", "animating", 0.3, True)
     assert r["frames"] > 0
+
+
+def test_pictures_with_alpha_work_on_the_gpu_path(gpu_screen):
+    """There is no display mode on the GPU path, so convert_alpha() fails; p.picture() and screen.ready() cope."""
+    img = pygame.Surface((300, 200), pygame.SRCALPHA, 32)
+    img.fill((200, 40, 40, 255))
+    got = gpu_screen.ready(img)
+    assert got.get_bitsize() == 32 and got.get_flags() & pygame.SRCALPHA
+    p = Painter(gpu_screen.surface, looks.make("plain"))
+    p.picture(img, pygame.Rect(10, 10, 150, 100))
+    gpu_screen.compose(p)
+    assert gpu_screen.grab().get_at((80, 50))[:3] == (200, 40, 40)

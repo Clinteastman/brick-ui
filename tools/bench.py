@@ -4,10 +4,13 @@
     python3 tools/bench.py --power [--seconds 20] [--headless] [--save]
     python3 tools/bench.py --glass [--budget 3] [--save]
 
-Time: for each look and DIMMER step, three typical screens drawn frame after frame:
+Time: for each look and DIMMER step, typical screens drawn frame after frame:
 - list: a still list (the same frame drawn again; what a redraw on a button press costs),
 - home: the home screen with its moving pictures,
-- playing: a tape drawn in dots, reels turning, a time counting.
+- playing: a tape drawn in dots, reels turning, a time counting (the whole frame drawn each time),
+- tape: Tape Deck's playing screen as it draws it: the still screen once, then only two 128 px reel windows, the
+  counter and a readout, passed as changed= (only those are redone),
+- tape-colour: the same with true-colour reel windows on top, redrawn in place (screen.changed() on the GPU path).
 Gives the median and the 95th percentile (p95) of the whole frame and of the look's finish, in ms.
 
 Glass (--glass): brick_ui.glass at the tape's size (992 x 584), a clear and a smoked cassette shell, with and
@@ -20,6 +23,12 @@ Power (--power, on the Brick): for each look at the top step, three ways an app 
 - animating: the home screen moving at 30 frames a second.
 Samples the battery (/sys/class/power_supply: power, or current x voltage), the CPU load (/proc/stat) and clock
 (cpufreq) twice a second. Only meaningful on battery (unplugged); the status is printed.
+
+Capped (--capped, the battery figure): each look and screen run for --seconds as an app runs them, with the Pacer
+at the frame cap (--fps, default the library's FRAME_RATE or 30): list scrolled by a press every 0.11 s, home and
+playing moving. Gives ms of work a frame (draw + show, median and p95), this process's CPU % (its CPU time over
+the wall time: what the battery pays for), the frames a second reached, and the spacing between frames (median and
+p95, in ms; even spacing is what stops judder).
 
 On the Brick the real screen is used (full screen, as a Port does) unless --headless, which draws into a plain
 surface with no display at all (the Brick's SDL has no dummy driver), so it runs while an app has the screen;
@@ -44,10 +53,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pygame  # noqa: E402
 
-from brick_ui import Painter, dots, looks, parts, pictures  # noqa: E402
+from brick_ui import Painter, dots, looks, ontop, parts, pictures  # noqa: E402
 from brick_ui.pacer import Pacer  # noqa: E402
 from brick_ui.parts import Row  # noqa: E402
-from brick_ui.style import AMBER, DIM, INK, LEFT, TOP, H, W  # noqa: E402
+from brick_ui.style import AMBER, BG, DIM, INK, LEFT, TOP, H, W  # noqa: E402
 from gallery import TILES  # noqa: E402
 
 ROWS = [Row("Mellow Pad", "v2.1 by audiomaker", "Now"), Row("Bass Station", "v1.0", "Play"), Row("Drum Kit"),
@@ -88,7 +97,60 @@ def screen_playing(p: Painter, n: int) -> None:
     p.footer([("a", "Pause"), ("b", "Back")])
 
 
-SCREENS = {"list": screen_list, "home": screen_home, "playing": screen_playing}
+TAPE_WINDOWS = (pygame.Rect(LEFT + 116, TOP + 136, 128, 128), pygame.Rect(LEFT + 376, TOP + 136, 128, 128))
+COUNTER, READOUT = pygame.Rect(LEFT + 680, TOP + 30, 220, 56), pygame.Rect(LEFT + 680, TOP + 130, 220, 32)
+SHOWN = None  # the Screen frames are shown on, when there is one (for screen.changed())
+_WINDOWS: dict = {}
+
+
+def screen_tape(p: Painter, n: int, colour: bool = False):
+    """Tape Deck's playing screen as it draws it: a still screen drawn once, then each frame only two 128 px reel
+    windows, the counter and a readout, passed as changed. colour: the windows are true-colour pictures on top,
+    redrawn in place (on the GPU path their textures are updated with screen.changed(), not made again).
+    Returns the changed rects, or None for the first frame (all of it)."""
+    if n == 0:
+        screen_playing(p, 0)
+        for win in TAPE_WINDOWS:
+            p.rect(BG, win)
+    changed = [COUNTER, READOUT]
+    for i, win in enumerate(TAPE_WINDOWS):
+        if colour:
+            surf = _WINDOWS.get(i)
+            if surf is None:
+                surf = _WINDOWS[i] = pygame.Surface(win.size)
+            surf.fill((14, 14, 15))
+            for k in range(3):
+                a = math.radians(n * 6 * (1 if i else -1) + k * 120)
+                pygame.draw.line(surf, (230, 200, 160), (64, 64), (64 + 56 * math.cos(a), 64 + 56 * math.sin(a)), 9)
+            pygame.draw.circle(surf, (200, 60, 40), (64, 64), 18)
+            if SHOWN is not None:
+                SHOWN.changed(surf)
+            p.over.append(ontop.Picture(surf, win))
+        else:
+            p.rect(BG, win)
+            pictures.reel(p, win.centerx, win.centery, 56, n * 6 * (1 if i else -1))
+            changed.append(win)
+    p.rect(BG, COUNTER)
+    p.text(COUNTER.x, COUNTER.y, "%04d" % (n % 10000), p.big, INK)
+    p.rect(BG, READOUT)
+    s = n // 30
+    p.text(READOUT.x, READOUT.y, "%d:%02d left" % (s // 60, s % 60), p.small, DIM)
+    return None if n == 0 else changed
+
+
+def screen_tape_colour(p: Painter, n: int):
+    return screen_tape(p, n, colour=True)
+
+
+PARTIAL = (screen_tape, screen_tape_colour)  # screens that pass changed=: their Painter is made with partial=True
+
+
+def draw_partial(screen_name: str) -> bool:
+    return SCREENS[screen_name] in PARTIAL
+
+
+SCREENS = {"list": screen_list, "home": screen_home, "playing": screen_playing, "tape": screen_tape,
+           "tape-colour": screen_tape_colour}
 
 
 def p95(values) -> float:
@@ -103,19 +165,21 @@ def time_frames(screen, name: str, dimmer: int, draw, frames: int, flip: bool) -
     shown = None if isinstance(screen, pygame.Surface) else screen
     surface = screen if shown is None else shown.surface
     look = looks.make(name, dimmer)
-    p = Painter(surface, look)
+    p = Painter(surface, look, partial=draw in PARTIAL)
     t0 = time.perf_counter()
     look.prepare(surface.get_size())
     made = time.perf_counter() - t0
     whole, finish, cpu = [], [], []
+    global SHOWN
+    SHOWN = shown
     for n in range(frames + 3):
         t0, c0 = time.perf_counter(), time.process_time()
-        draw(p, n)
+        changed = draw(p, n)
         t1 = time.perf_counter()
         if shown is not None:
-            shown.show(p)
+            shown.show(p, changed)
         else:
-            p.finish()
+            p.finish(changed)
             if flip:
                 pygame.display.flip()
         t2 = time.perf_counter()
@@ -322,12 +386,70 @@ def save(kind: str, lines: list[str]) -> Path:
     return out
 
 
+def make_pacer(look, fps, shown):
+    """A Pacer at fps; paced to the screen's refresh when this brick-ui can (Pacer(screen=...))."""
+    try:
+        return Pacer(look, fps=fps, screen=shown)
+    except TypeError:  # an older brick-ui
+        return Pacer(look, fps=fps)
+
+
+def run_capped(screen, look_name: str, screen_name: str, seconds: float, fps: float, flip: bool) -> dict:
+    """One look and screen as an app runs them, capped at fps, for seconds."""
+    look = looks.make(look_name)
+    shown = None if isinstance(screen, pygame.Surface) else screen
+    global SHOWN
+    SHOWN = shown
+    p = Painter(screen if shown is None else shown.surface, look, partial=draw_partial(screen_name))
+    pacer = make_pacer(look, fps, shown)
+    moving = screen_name != "list"
+    draw = SCREENS[screen_name]
+    sel, next_press = 0, 0.0
+    work, starts = [], []
+    t0, c0 = time.perf_counter(), time.process_time()
+    t_end = time.monotonic() + seconds
+    while time.monotonic() < t_end:
+        now = time.monotonic()
+        if not moving and now >= next_press:
+            sel, next_press = sel + 1, now + 0.11
+            pacer.wake()
+        if pacer.due(moving):
+            a = time.perf_counter()
+            if screen_name == "list":
+                changed = draw(p, pacer.drawn - 1, sel)
+            else:
+                changed = draw(p, pacer.drawn - 1)  # from frame 0: due() has counted this one already
+            if shown is not None:
+                shown.show(p, changed)
+            else:
+                p.finish(changed)
+                if flip:
+                    pygame.display.flip()
+            b = time.perf_counter()
+            work.append((b - a) * 1000)
+            starts.append(b)
+        if flip:
+            pygame.event.pump()
+        wait = pacer.timeout(moving)
+        if not moving:
+            wait = min(wait, max(0.0, next_press - time.monotonic()))
+        if wait > 0:
+            time.sleep(wait)
+    wall, cpu = time.perf_counter() - t0, time.process_time() - c0
+    gaps = [(b - a) * 1000 for a, b in zip(starts[3:], starts[4:])] or [0.0]
+    work = work[3:] or [0.0]
+    return {"median": statistics.median(work), "p95": p95(work), "cpu": cpu / wall * 100, "fps": len(starts) / wall,
+            "gap": statistics.median(gaps), "gap_p95": p95(gaps)}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", type=int, default=90)
     ap.add_argument("--window", action="store_true")
     ap.add_argument("--headless", action="store_true", help="no display: draw into a surface")
     ap.add_argument("--power", action="store_true")
+    ap.add_argument("--capped", action="store_true", help="each look and screen at the frame cap: ms, CPU %%")
+    ap.add_argument("--fps", type=float, default=None, help="the cap for --capped (default FRAME_RATE or 30)")
     ap.add_argument("--seconds", type=float, default=20)
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--glass", action="store_true", help="the cost of brick_ui.glass at the tape's size")
@@ -354,10 +476,26 @@ def main(argv=None) -> int:
         flip = not opts.headless
     head = "%s, display %s, SDL %s, pygame %s, %s" % (socket.gethostname(), driver, pygame.get_sdl_version(),
                                                        pygame.version.ver, time.strftime("%Y-%m-%d %H:%M"))
-    what = "power" if opts.power else "glass" if opts.glass else "frames"
-    lines = ["# brick-ui bench: %s" % {"frames": "frame times"}.get(what, what), "", head, ""]
+    what = "capped" if opts.capped else "power" if opts.power else "glass" if opts.glass else "frames"
+    lines = ["# brick-ui bench: %s" % {"capped": "at the frame cap", "frames": "frame times"}.get(what, what), "",
+             head, ""]
     print(head, flush=True)
-    if opts.glass:
+    if opts.capped:
+        from brick_ui import style
+
+        fps = opts.fps or getattr(style, "FRAME_RATE", 30)
+        lines += ["At a cap of %g frames a second, %g s each. Work: ms a frame (draw + show), median and p95. CPU: this"
+                  % (fps, opts.seconds), "process's CPU time over wall time. Spacing: ms between frames, median and p95.",
+                  "", "| Look | Screen | Work | Work p95 | CPU % | Frames/s | Spacing | Spacing p95 |",
+                  "|---|---|---|---|---|---|---|---|"]
+        for name in looks.READY:
+            for screen_name in SCREENS:
+                r = run_capped(screen, name, screen_name, opts.seconds, fps, flip)
+                row = "| %s | %s | %.1f | %.1f | %.0f | %.1f | %.1f | %.1f |" % (
+                    name, screen_name, r["median"], r["p95"], r["cpu"], r["fps"], r["gap"], r["gap_p95"])
+                lines.append(row)
+                print(row, flush=True)
+    elif opts.glass:
         lines += ["Glass at %d x %d, baked at most %.1f ms a frame. Make: Glass() once per shell. Frames: how many"
                   % (TAPE + (opts.budget,)),
                   "frames the bake is spread over; CPU: its CPU time in all; frame p95 and longest: what one frame's",

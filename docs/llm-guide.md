@@ -17,7 +17,7 @@ A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, aarch64
 - a `Pacer` that draws only when something changed,
 - line pictures, big numbers, dials, shapes and pictures made of dots.
 
-brick-ui lays out at 1024 x 768 only (in 0.3.1); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
+brick-ui lays out at 1024 x 768 only (in 0.4.1); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
 
 ## The shape of every app
 
@@ -65,13 +65,22 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **End every frame with `p.finish()`**, then `pygame.display.flip()`. Not `look.finish()`.
 - **Or open the screen with `Screen.open()` and end every frame with `screen.show(p)`** instead (no `p.finish()`, no
   `flip()`). It does the look on the GPU when there is one, about 2 to 3 times faster for VFD and dot-matrix on the
-  Brick, and falls back to the CPU by itself. Draw on `screen.surface`.
+  Brick, and falls back to the CPU by itself. Draw on `screen.surface`. Load pictures with `screen.ready(surf)`, not
+  `convert_alpha()` (that fails on the GPU path: there is no display mode).
+- **When only small parts move** (reels, a counter), make the Painter with `partial=True`, draw only those parts
+  and pass them: `screen.show(p, changed=[rects])` (or `p.finish(changed=[rects])`). VFD and dot-matrix then cost about what plain costs. Every
+  pixel of each rect must be drawn, nothing outside them; add things on top (`p.picture`, `p.keep`) every frame they
+  show. A picture on top that you redraw in place: `screen.changed(surf)`, not `screen.forget(surf)`.
+  After a new look, COLOUR or DIMMER, draw the whole frame again and pass no `changed=` (colours are mapped as
+  they are drawn).
 - **Draw with the house palette** from `brick_ui.style`: `INK` text, `DIM` second lines and help, `AMBER` the one
   accent (chosen item, titles, values that are on, warnings), `LINE` rules, `BG` black.
 - **Use the parts** (`parts.list_rows`, `parts.settings`, `parts.menu`, `parts.question`, `parts.toast`,
   `parts.item_rows`, `parts.home`, ...) before drawing your own.
 - **Use the Pacer.** Call `pacer.wake()` when state changes. Pass `moving=True` only while something animates by
-  itself (playing, a filling hold bar, a moving picture), and pick the rate with `Pacer(look, fps=...)`.
+  itself (playing, a filling hold bar, a moving picture). Moving screens run at `style.FRAME_RATE` (30). To offer 60,
+  set `brick_ui.style.FRAME_RATE = 60` once at start; do not put a rate into each screen. With a `Screen`, pass it:
+  `Pacer(look, screen=screen)` paces frames to the vsync so 30 never judders.
 - **Handle `"quit"`.** It comes from Start + Select, Esc, or closing the window.
 - **Show button hints** on every screen with `p.footer([...])`.
 - **Take the look from the shared settings** (`settings.Settings("my-app").look()`), and offer the shared rows
@@ -96,7 +105,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Don't put text in picture colours** (`BLUE`, `GREEN`, `RED`). They are for line pictures, chips and stripes.
 - **Don't do pixel-by-pixel work per frame**, and don't redo big dot pictures every frame.
 - **Don't save your app's own settings in the shared settings file.** Use your own file.
-- **Don't use another screen size.** brick-ui 0.3.1 lays out for 1024 x 768 (`style.W`, `style.H`).
+- **Don't use another screen size.** brick-ui 0.4.1 lays out for 1024 x 768 (`style.W`, `style.H`).
 
 ## The API you need most
 
@@ -264,5 +273,6 @@ if __name__ == "__main__":
 ```
 
 More: [`examples/settings_screen.py`](../examples/settings_screen.py),
-[`examples/playing_screen.py`](../examples/playing_screen.py), [`examples/custom_look.py`](../examples/custom_look.py)
-and [cookbook.md](cookbook.md).
+[`examples/playing_screen.py`](../examples/playing_screen.py), [`examples/custom_look.py`](../examples/custom_look.py),
+[`examples/glass_shell.py`](../examples/glass_shell.py) (glass, `Screen` and partial frames) and
+[cookbook.md](cookbook.md).

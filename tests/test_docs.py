@@ -91,3 +91,10 @@ def test_every_public_name_is_in_the_api_reference():
         if not re.search(r"`%s[(`]" % re.escape(short), api) and "`%s`" % short not in api:
             missing.append("%s.%s" % (module, name))
     assert not missing, "not in docs/api.md: " + ", ".join(missing)
+
+
+def test_pages_name_the_current_version():
+    from brick_ui import __version__
+    assert '`brick_ui.__version__` is `"%s"`' % __version__ in (ROOT / "docs" / "api.md").read_text(encoding="utf-8")
+    for page in (ROOT / "llms.txt", ROOT / "docs" / "README.md"):
+        assert __version__ in page.read_text(encoding="utf-8"), page.name

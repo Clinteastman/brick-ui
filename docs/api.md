@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.3.1, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.4.1, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, Painter, draw_keyboard, dots, fonts, 
                       pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.3.1"`.
+`brick_ui.__version__` is `"0.4.1"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -19,11 +19,13 @@ Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#bric
 
 ## brick_ui.painter
 
-### `Painter(surface, look=None)`
+### `Painter(surface, look=None, partial=False)`
 
 Draws on `surface` (the screen, or any surface) through `look` (plain if None). Attributes: `s` (the surface),
 `look` (set it when the look changes), `small`, `body`, `big` (the pixel letters at 2, 3 and 4), `over` and `kept`
-(what `finish()` puts on top).
+(what `finish()` puts on top). `partial=True` (or the attribute `partial`): the app will pass `changed=`, so whole
+frames keep the frame as drawn too (one copy, 3.6 ms on the Brick); without it nothing is kept and a whole frame
+costs what it did. The first `finish(changed)` sets it, but that frame must then have been drawn whole.
 
 ```python
 p = Painter(screen, settings.Settings("my-app").look())
@@ -63,9 +65,14 @@ Pictures:
   keeps its true colours and goes on top in `finish()`; `in_look=True` draws it as part of the display. Returns
   the `pygame.Rect` it takes. `p.picture(cover, pygame.Rect(744, 276, 240, 240))`
 - `keep(rect)`: keep this part of the frame, already drawn, out of the look's finish.
-- `finish()`: ends the frame: the look laid over it, then kept parts and colour pictures on top. Call once per
-  frame, before `pygame.display.flip()`. With a `Screen`, call `screen.show(p)` instead (it does this, or the GPU
-  version of it).
+- `finish(changed=None)`: ends the frame: the look laid over it, then kept parts and colour pictures on top. Call
+  once per frame, before `pygame.display.flip()`. With a `Screen`, call `screen.show(p, changed)` instead (it does
+  this, or the GPU version of it). `changed`: the rects drawn since the last frame, if the app knows them; the look
+  then redoes only what they affect, so VFD and dot-matrix cost about what plain costs when little changes (see
+  [partial frames](speed-and-battery.md#partial-frames)). The rules: every pixel of each changed rect was drawn;
+  nothing outside them was; things on top (`picture`, `warp`, `quad`, `shadow`, `keep`) are added again every frame
+  they show, as on the GPU path. `None`: the whole frame was drawn. After a COLOUR or DIMMER change or a new look, draw
+  the whole frame again and pass `None`: colours are mapped by the look as they are drawn, so pixels left from before keep the old ones.
 
 A picture turned in 3D, on top of the look like colour pictures (see `brick_ui.ontop`):
 
@@ -98,10 +105,23 @@ The frame every screen shares:
 
 - `steps(p, trail, step)`: the step trail on the title line. `header(step=...)` calls it.
 - `trail_width(p, trail)`: how wide the trail is.
+- `ready(surf)`: `convert_alpha()` (or `convert()`) when a display mode is set, else 32-bit ARGB (the GPU path).
 - `picture_surface(img, w, h, look=None)`: the picture as a surface no bigger than w x h, in the look, kept for the
   next frame. `p.picture()` uses it.
 - `forget_picture(img=None)`: drop a kept picture (one redrawn in place), or all of them.
 - `BUTTON_NAMES`: how `footer()` writes each button.
+
+## brick_ui.areas
+
+Helpers for parts of the screen (rects), used by partial finishes and texture updates.
+
+- `clipped(rects, bounds)`: the rects inside bounds, empty ones left out.
+- `merge(rects)`: rects that overlap or touch joined into the box round them, until none do.
+- `minus(r, others)`: the parts of `r` outside every rect in `others`.
+- `aligned(r, step, bounds)`: `r` grown out to whole cells of a `step` px grid. `grown(r, by, bounds)`: `r` grown
+  by `by` px. `scaled(r, k)`: `r` in a layer `k` times smaller.
+- `up(small, n, at, area)`: part `area` of `small` grown `n` times smoothly, small pixel `i` landing on big pixel
+  `at + n * i`. Any part comes out exactly as the same part of the whole grown at once.
 
 ## brick_ui.screen
 
@@ -121,14 +141,26 @@ screen.show(p)                              # instead of p.finish() and pygame.d
   SDL gives an accelerated renderer, else software), `gpu` or `software`. `fullscreen` defaults to on for a device
   with no window system. On a screen of another size the frame is scaled to fit with black bars.
 - `surface`: the surface to draw on (always the app's size). `mode`: `gpu` or `software`.
-- `show(p, changed=None)`: finish and show the frame. `changed`: a list of rects that changed, if known; on the
-  GPU path only those are sent (a 100-row strip costs 0.8 ms on the Brick, the whole frame 2.9 ms).
+- `show(p, changed=None)`: finish and show the frame. `changed`: a list of rects drawn since the last frame, if
+  known (same rules as `p.finish(changed)`). GPU path: only those are sent (a 100-row strip costs 0.8 ms on the
+  Brick, the whole frame 2.9 ms). Software path: the look redoes only what they affect.
 - `compose(p, changed=None)`: `show()` without the present, for tests.
-- `texture_of(surf)`: the kept GPU texture of a surface drawn on top. `forget(surf=None)`: drop it after its
-  pixels changed in place.
+- `ready(surf)`: a loaded picture in a layout quick to draw. Use it instead of `convert_alpha()`, which fails on
+  the GPU path (there is no display mode there).
+- `texture_of(surf)`: the kept GPU texture of a surface drawn on top.
+- `changed(surf, rects=None)`: a kept picture's pixels changed in place: the next time it is drawn, its own
+  texture gets the new pixels (only `rects`, in the picture's own px, if given; overlapping rects are merged first,
+  as each upload costs about 1 ms on the Brick). Far cheaper than `forget()`, which makes a new texture. Does
+  nothing on the software path or for a picture not on the GPU yet.
+- `forget(surf=None)`: drop a kept texture (or all of them).
 - `grab()`: what is on the screen, as a surface (slow on the GPU path; for tests and screenshots).
 - `close()`: free the GPU things and the window.
+- `refresh`: the screen's refresh rate in Hz on the GPU path (0 when unknown). `shown_at`: `time.monotonic()` just
+  after the last frame was shown (on the GPU path: at its vsync). `ready_at`: when the last frame was ready, before
+  the wait for the vsync. `hold_until`: set by the Pacer; `show()` does not present before it. The Pacer reads
+  and sets these.
 - `MODES`: `("auto", "gpu", "software")`.
+- `refresh_rate()`: the screen's refresh rate in Hz (60 when SDL does not say).
 
 ## brick_ui.gpu
 
@@ -146,7 +178,8 @@ The looks' finish done on the GPU (`Screen` uses it; apps do not call it).
 
 ## brick_ui.ontop
 
-What the Painter draws on top of the look (`p.over`). Each has `soft(surface)` (the CPU path) and `gpu(screen)`.
+What the Painter draws on top of the look (`p.over`). Each has `soft(surface)` (the CPU path), `gpu(screen)` and
+`bounds()` (the rect it covers; the Painter takes it off again before a partial finish).
 
 - `Picture(surf, at)`, `Warp(surf, rows, brightness=1.0)`, `Quad(points, colour)`,
   `Shadow(points, softness=24, darkness=0.5)`: made by `p.picture`, `p.warp`, `p.quad` and `p.shadow`.
@@ -205,6 +238,8 @@ b.dirty(rect)               # behind changed in rect: re-bake that part
 - `next_look(name)`: the next ready look, round to the first.
 - `next_dimmer(step)`: the next DIMMER step, round from 4 back to 1.
 - `combinations()`: yields every `(look, colour, dimmer)`.
+- `blend_fill(surf, colour, flags, rect=None)`: like `surf.fill(colour, rect, special_flags=flags)`, done as a blit of a
+  kept solid surface (a blended fill is about 8 times slower than a blended blit on the Brick).
 - `contrast(a, b, flare=WCAG_FLARE)`: the WCAG contrast ratio of two colours, 1 to 21. `flare` is the room's
   light on the screen: `WCAG_FLARE` (0.05, a lit room) or `DARK_FLARE` (0.005, a dark room, for the lower DIMMER
   steps). `looks.contrast(INK, BG)`
@@ -239,7 +274,14 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
 - `surface(surf)`: a pygame picture drawn in this look, as a new surface.
 - `changed()`: the screen or the chosen item changed (the Pacer's `wake()` calls it).
 - `prepare(size)`: make what the look needs for a screen size. `finish()` calls it on the first frame.
-- `finish(surface)`: lay the look over a drawn frame. The Painter's `finish()` calls it.
+- `finish(surface, changed=None)`: lay the look over a drawn frame. The Painter's `finish()` calls it. `changed`:
+  the rects drawn since the last finish (see the Painter's `finish()`); the look redoes only what they affect.
+  A look of an app's own may keep `finish(surface)`; it is then always given the whole frame, as drawn (the
+  Painter keeps a copy of it for that).
+- `GRID`: for a look that rewrites the frame, the cell size (px) its partial finish works in (VFD 32, dot-matrix
+  8; 0 for plain). `start(surface, changed)`: the first step of such a look's `finish()`: keeps the frame as drawn
+  and gives the rects to redo, or `None` for a whole finish. `raw()`: the frame as last drawn, kept by such a look
+  (`None` for plain).
 
 `Vfd` and `DotMatrix` are subclasses; see [inside the looks](#inside-the-looks).
 
@@ -383,15 +425,20 @@ Attributes: `text`, `row`, `col`, `done_key`, `max_text`.
 
 ## brick_ui.pacer
 
-### `Pacer(look=None, fps=FPS_MOVING, idle=FPS_REST, clock=time.monotonic)`
+### `Pacer(look=None, fps=None, idle=FPS_REST, clock=time.monotonic, screen=None)`
+
+`fps` None means `style.FRAME_RATE` (30). `screen`: the `Screen`; on the GPU path moving frames are paced to its
+vsync (every second refresh at 30 on 60 Hz).
 
 - `events(moving=False)`: the waiting events, sleeping first for up to `timeout()` if there are none.
 - `due(moving=False)`: True if a frame should be drawn now (and counts it).
 - `wake()`: the screen changed; also calls `look.changed()`.
 - `set_look(look)`: a new look; also wakes.
 - `timeout(moving=False)`: how long `events()` may wait, in seconds.
+- `synced()`: True when frames are paced to the screen's vsync.
+- `interval()`: seconds between moving frames (on a synced screen a whole number of refreshes: 2/60 at 30).
 
-Attributes: `look`, `fps`, `idle`, `dirty`, `drawn` (frames allowed so far). See [pacer.md](pacer.md).
+Attributes: `look`, `fps`, `idle`, `screen`, `dirty`, `drawn` (frames allowed so far). See [pacer.md](pacer.md).
 
 ## brick_ui.pictures
 
@@ -461,7 +508,8 @@ The palette and spacing sheet.
   712, `FOOT` 742, `RULE_W`.
 - Rows and boxes: `ROW` 44, `BIG_ROW` 72, `SETTING_STEPS`, `SETTING_STEP_MIN`, `LABEL_W`, `SHADE_ALPHA`, `MENU_W`,
   `MENU_ROW`, `TOAST_S` (5 s), `CHIP_H`, `CHIP_PAD`, `CHIP_GAP`, `HOLD_S` (2 s).
-- Frame rates: `FPS_MOVING` 30, `FPS_REELS` 24, `FPS_REST` 15, `FPS_DARK` 6.
+- Frame rates: `FRAME_RATE` 30 (the one cap for moving screens; an app may set it to 60 before making its Pacer),
+  `FPS_MOVING` 30 (the same, for older apps), `FPS_REELS` 24, `FPS_REST` 15, `FPS_DARK` 6.
 - `dim(colour, by=0.38)`: a colour at a share of its brightness. `style.dim(GREEN, 0.5)`
 - `lift(colour, floor=170)`: lifted so its brightest channel is at least `floor`.
 - `item_colour(hexa=None, key="")`: an item's colour from `"#rrggbb"`, lifted to show on black; without one, one of

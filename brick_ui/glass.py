@@ -666,6 +666,9 @@ class Shown:
     def __init__(self, bake: Bake, at, brightness: float = 1.0):
         self.bake, self.at, self.brightness = bake, pygame.Rect(at[0], at[1], *bake.glass.size), brightness
 
+    def bounds(self) -> pygame.Rect:
+        return pygame.Rect(self.at)
+
     def soft(self, s: pygame.Surface) -> None:
         s.blit(_ontop.dimmed(self.bake.surface, self.brightness), self.at)
 
