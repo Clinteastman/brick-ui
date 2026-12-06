@@ -59,7 +59,7 @@ def test_glass_shell_redraws_everything_after_a_dimmer_change(look, tmp_path, mo
         shared = tmp_path / ("settings-%d-%s.json" % (dimmer, press))
         shared.write_text('{"look": "%s", "dimmer": %d}' % (look, dimmer))
         monkeypatch.setenv("BRICK_UI_SETTINGS", str(shared))
-        monkeypatch.setenv("BRICK_UI_FRAMES", "12")
+        monkeypatch.setenv("BRICK_UI_FRAMES", "0")  # run until quit: stop by frames shown, not loop turns
         monkeypatch.setenv("BRICK_UI_RENDER", "software")
         example = load("glass_shell")
         shown, grabbed = [0], []
@@ -71,6 +71,9 @@ def test_glass_shell_redraws_everything_after_a_dimmer_change(look, tmp_path, mo
             if press and shown[0] == 2:  # after two frames, press Y
                 pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_y, mod=0, unicode="y"))
                 pygame.event.post(pygame.event.Event(pygame.KEYUP, key=pygame.K_y, mod=0))
+            if shown[0] == 6:  # four frames shown after the press, however many loop turns that took: quit
+                pygame.event.post(pygame.event.Event(pygame.QUIT))
+            assert shown[0] < 100, "the example did not quit"
 
         def close(self):
             grabbed.append(self.grab())
