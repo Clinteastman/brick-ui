@@ -49,6 +49,7 @@ class Screen:
         self.frame = None
         self.finish = None
         self._pictures: dict = {}
+        self._glow_owed = False  # changed="auto": a changed frame was shown, and its glow may be one made before it
         self._live: list = []  # the live pictures shown last frame (live.Shown)
         self._live_textures = weakref.WeakSet()  # LivePictures with a texture on this renderer (freed by close())
         self.real = None  # the display surface, software path at another size
@@ -154,13 +155,21 @@ class Screen:
             changed = p.auto()
             if changed is False:
                 pending = {key for key, got in self._pictures.items() if got[2] is not None}
-                if not any(id(getattr(thing, "surf", None)) in pending for thing in p.over):
+                if self._glow_owed:
+                    # the GPU glow is redone every few frames: the first still frame after a change is shown once
+                    # more with its glow made from it, so no glow of an older frame stays
+                    p.look.changed()
+                    self._glow_owed = False
+                elif not any(id(getattr(thing, "surf", None)) in pending for thing in p.over):
                     p.over.clear()
                     p.kept.clear()
                     return False
-                changed = []  # a picture on top was redrawn in place (changed()): show it
+                changed = []  # a picture on top was redrawn in place (changed()), or the glow is owed: show it
+            else:
+                self._glow_owed = True
         else:
             p.forget_auto()  # shown without "auto": the next "auto" frame starts whole
+            self._glow_owed = False
         self.compose(p, changed)
         wait = (self.hold_until or 0) - time.monotonic()
         if wait > 0:

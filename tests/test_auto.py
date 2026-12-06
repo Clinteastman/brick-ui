@@ -212,7 +212,10 @@ def test_gpu_screen_sends_only_what_changed_and_skips_still_frames(gpu_screen, m
     for f in (0, 1, 3, 4):
         screen(p, f, pic)
         shown.append(gpu_screen.show(p, "auto"))
-    assert shown == [True, True, True, False] and len(sent) == 3
+    assert shown == [True, True, True, True] and len(sent) == 4  # frame 4: once more, for the glow
+    assert sent[3] == []
+    screen(p, 4, pic)
+    assert gpu_screen.show(p, "auto") is False and len(sent) == 4  # then still
     assert sent[0] is None  # the first frame: all of it
     assert 0 < sum(r.w * r.h for r in sent[1]) < W * H // 3  # then the changed bands only
     screen(p, 4, pic)
