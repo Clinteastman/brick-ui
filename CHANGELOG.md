@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.4 (December 2026)
+
+- **`changed="auto"` gives up sooner on moving frames**: once the band checksums show that more than half the frame
+  changed (grown by the look's reach), the frame is finished whole the normal way, straight away: no column diff,
+  no copy of the frame, and VFD and dot-matrix stop keeping their partial layers (`look.rest()`). Before, such a
+  frame was finished whole in partial mode (the VFD glow redone every frame, and the layers and the frame copied),
+  which on the Brick cost up to twice a whole finish. Now a moving frame costs a whole finish plus the check. The
+  next frame that changes little is finished whole once more (to build the layers again), then partial or skipped.
+  Moving frames keep the normal VFD glow lag (redone every third frame), as without `"auto"`; still and partly
+  changed frames stay pixel for pixel the same as a whole finish. `p.moving` says the last frame was one.
+  On the Brick, a list moving every frame: VFD 34.8 ms (0.4.3: 82.6, whole 28.8), dot-matrix 47.2 (70.4, whole 39.2).
+- **A whole `finish()` after `"auto"` frames** (an app that finishes whole when most of the screen moves and with
+  `"auto"` otherwise, like FM-1) no longer stays in partial mode: unless the Painter was made with `partial=True`,
+  the look drops its kept layers first, so the whole finish costs what it costs without `"auto"` (in 0.4.3 about
+  1.5 times that for VFD). The VFD glow is redone on that frame.
+- With `partial=True`, an `"auto"` frame that changes most of the frame still keeps the layers, so a
+  `finish(changed)` after it stays exact.
+- Looks: `rest()` drops the layers kept for partial finishes.
+- The still-frame check costs 3 to 5 ms a frame on the Brick (the checksums, about 3.3 ms, plus the bookkeeping),
+  not 3.5 ms as the docs said.
+- **Bench**: an `auto-shift` screen, a list that moves a few px every frame (all of it changes).
+
 ## 0.4.3 (December 2026)
 
 - **`changed="auto"`** (opt-in): `p.finish("auto")` and `screen.show(p, "auto")` for apps that draw the whole frame

@@ -73,33 +73,52 @@ of each band of 16 rows from the last frame, checks the new frame against them, 
 - **some bands changed**: on the GPU path only those bands are sent. On the CPU path VFD and dot-matrix finish only
   the columns that changed in them (a partial finish), unless that would redo more than half the frame; plain has
   nothing to redo. Pixel for pixel the same as a whole finish (tests check it).
+- **more than half the frame changed** (the changed bands, grown by the look's reach): finished whole the normal
+  way at once. No compare of columns and no copies; VFD and dot-matrix stop keeping their partial layers. So a
+  moving frame costs a whole finish plus the check, and the VFD glow lags as without `"auto"` (redone every third
+  frame). The next frame that changes little is finished whole once more, to build the layers again.
 - **the first frame, or the first after a new look, COLOUR or DIMMER**: finished whole, by itself.
 
+An app may also finish some frames whole (`changed=None`) and others with `"auto"`, for example whole when the
+chosen line moves. Unless the Painter was made with `partial=True`, such a whole finish costs what it costs
+without `"auto"`: the look drops the layers the `"auto"` frames kept.
+
 **The rule:** use `"auto"` for screens that are mostly still (menus, an idle player, a progress bar). It is not
-worth it for a screen that scrolls or moves all the time: finding what changed costs about 3.5 ms a frame on the
-Brick (a checksum of the whole frame; the fastest of 13 ways timed, about what one frame copy costs), which is more
+worth it for a screen that scrolls or moves all the time: finding what changed costs 3 to 5 ms a frame on the
+Brick (a checksum of the whole frame, about 3.3 ms and the fastest of 13 ways timed, plus the bookkeeping), which is more
 than a plain finish or sending a whole frame to the GPU (2.9 ms). The app needs no
 `partial=True` and no rects. It must still draw the whole frame every time (the Painter compares all of it). A
 picture on top redrawn in place (the same object) is not seen by the compare: call `p.changed_on_top()`, and on the
 GPU path `screen.changed(surf)` as before.
 
-Measured on the Brick (CPU ms a frame, mean, 6 Dec 2026; `tools/bench.py` screens `auto-idle`, `auto-scroll`,
-`auto-progress`: an FM-1-like list drawn whole each frame, still, its cursor moving every frame, and a progress
-bar moving a few px a frame):
+Measured on the Brick with 0.4.4 (CPU ms a frame, mean, 6 Dec 2026; `tools/bench.py` screens `auto-idle`,
+`auto-scroll`, `auto-progress`, `auto-shift`: an FM-1-like list drawn whole each frame, still, its cursor moving
+every frame, a progress bar moving a few px a frame, and the whole list moving a few px every frame). The software
+rows are offscreen (no flip):
 
 | Screen | Path | plain whole | plain auto | VFD whole | VFD auto | dot-matrix whole | dot-matrix auto |
 |---|---|---|---|---|---|---|---|
-| still | software | 3.4 | 7.5 | 24.2 | 7.6 | 33.7 | 7.3 |
-| scrolling | software | 3.5 | 15.2 | 24.7 | 29.0 | 33.8 | 25.1 |
-| progress bar | software | 3.7 | 10.2 | 24.6 | 16.4 | 34.2 | 15.1 |
-| still | GPU | 15.7 | 7.7 | 18.3 | 7.7 | 17.9 | 7.7 |
-| scrolling | GPU | 15.6 | 21.2 | 18.4 | 23.3 | 18.2 | 24.4 |
-| progress bar | GPU | 15.6 | 14.7 | 18.6 | 15.7 | 18.5 | 16.8 |
+| still | software | 4.1 | 8.1 | 26.5 | 8.1 | 34.9 | 8.0 |
+| scrolling | software | 4.0 | 8.8 | 26.3 | 32.4 | 34.8 | 27.6 |
+| progress bar | software | 4.1 | 8.6 | 26.5 | 18.0 | 35.5 | 18.3 |
+| all moving | software | 5.1 | 10.8 | 28.8 | 34.8 | 39.2 | 47.2 |
+| still | GPU | 16.6 | 8.2 | 17.6 | 8.3 | 19.2 | 8.3 |
+| scrolling | GPU | 16.3 | 18.2 | 18.3 | 16.3 | 19.0 | 17.7 |
+| progress bar | GPU | 15.8 | 15.6 | 18.2 | 16.7 | 20.4 | 18.6 |
+| all moving | GPU | 17.9 | 21.6 | 18.7 | 22.5 | 20.1 | 24.6 |
 
-These were measured before plain (CPU path) and the GPU path stopped finding the exact columns in a changed band;
-they now only take the checksums and send whole-width bands, so their auto numbers on changed frames are expected
-to be a few ms lower (not yet measured on the Brick). Still frames: auto saves 7 to 27 ms a frame on every path.
-Scrolling: auto costs more than drawing whole frames.
+Still frames: auto saves 8 to 27 ms a frame on every path. A frame that changes a little costs the check more than
+a whole one for plain, and on the GPU path about the same. All moving: auto costs a whole frame plus about 4 to 8 ms
+(in 0.4.3 VFD was 82.6 and dot-matrix 70.4 on the software path). Scrolling on VFD: a cursor moving every frame
+still costs more with auto than whole.
+
+On the panel (the software path with its flip, which costs about 13 ms of CPU on the Brick), plain whole is 17.0
+ms a frame; with auto a still frame is 8.2 ms and a changed one 3 to 4 ms more than whole. So `"auto"` pays for
+plain too on a mostly still screen.
+
+An app that knows when most of the screen changes (the chosen line moved) can finish those frames whole with
+`p.finish()` and use `"auto"` for the rest: the whole frames then pay no check. In 0.4.4 such a whole finish costs
+what it costs without `"auto"` (VFD on the Brick: 34.2 ms after `"auto"` frames, 34.4 without; 0.4.3: 41.8).
 
 ## The GPU path
 
