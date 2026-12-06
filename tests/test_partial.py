@@ -192,6 +192,23 @@ def test_an_apps_own_look_is_not_laid_over_finished_pixels_again():
     assert diff(s, once) == (0.0, 0)
 
 
+def test_leaving_an_apps_own_look_starts_from_the_frame_as_drawn():
+    class Lines(looks.Look):
+        name = "lines"
+
+        def finish(self, s):
+            for y in range(0, s.get_height(), 3):
+                s.fill((0, 0, 0), (0, y, s.get_width(), 1))
+
+    s = pygame.Surface((64, 48))
+    s.fill((255, 255, 255))
+    p = Painter(s, Lines())
+    p.finish()
+    p.look = looks.Look()
+    p.finish([])
+    assert s.get_at((5, 0))[:3] == (255, 255, 255)
+
+
 def test_dotmatrix_covers_a_size_that_is_not_whole_dots():
     s = pygame.Surface((1025, 769))
     s.fill((255, 255, 255))

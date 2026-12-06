@@ -229,7 +229,8 @@ class Painter:
         self._under = []
         look = self.look
         if rects is not None and self._finished_by is not None and look is not self._finished_by:
-            raw = self._finished_by.raw()  # a new look: start it from the frame as drawn, all of it
+            old = self._finished_by  # a new look: start it from the frame as drawn, all of it
+            raw = old.raw() if _takes_changed(old) else self._raw  # an app's own look: the Painter kept it
             if raw is not None and raw.get_size() == s.get_size():
                 for r in rects:
                     raw.blit(s, r, r)
