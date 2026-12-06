@@ -1,9 +1,7 @@
 # Dots
 
-`brick_ui.dots` draws shapes and pictures made of round dots, inside a normal screen: a cassette drawn in dots on
-a playing screen, for example. They draw through the Painter, so they show in every look.
-
-![Dots in the plain look](../gallery/plain/dots.png)
+`brick_ui.dots` draws shapes and pictures made of round dots, inside a normal screen: a tape's reels or a
+speaker grille, for example. They draw through the Painter, so they show in every look.
 
 ```python
 from brick_ui import dots
@@ -30,19 +28,16 @@ Each dot is a small anti-aliased stamp, made once per size and colour and then b
 shape is still hundreds of blits. So draw the parts that do not move once, into a layer, and blit the layer each
 frame:
 
-<!-- from examples/playing_screen.py -->
 ```python
-            if layer_for != (look.name, look.dimmer, look.preset.name):  # the layer is in the look's colours
-                layer = dots.layer(BODY.size, look, draw_cassette)
-                layer_for = (look.name, look.dimmer, look.preset.name)
-            p.header("Now playing", right="Side A")
-            p.s.blit(layer, BODY.topleft)
+if layer_for != (look.name, look.dimmer, look.preset.name):  # the layer is in the look's colours
+    layer = dots.layer(BODY.size, look, draw_still_parts)
+    layer_for = (look.name, look.dimmer, look.preset.name)
+p.s.blit(layer, BODY.topleft)
 ```
 
 `dots.layer(size, look, draw)` makes a transparent surface and calls `draw(painter)` on it once. The layer is in
 the look's colours, so make it again when the LOOK, COLOUR or DIMMER changes. The moving parts (the turning reels)
-are drawn each frame on top. The whole screen is in
-[`examples/playing_screen.py`](../examples/playing_screen.py).
+are drawn each frame on top.
 
 ## Pictures as dots
 
