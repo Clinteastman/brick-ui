@@ -137,6 +137,24 @@ rounds, 0.4.4 then 0.5.0 (the tables above are 0.4.4):
 A whole finish is about 40% cheaper. Frames that `"auto"` finishes in part cost about the same (the check
 dominates; the still row was 11.5 and 8.9 in the two rounds). The GPU path was not timed.
 
+## The native core
+
+The looks' full-frame passes can run in C ([native.md](native.md)); brick-ui uses it by itself where a library for
+the machine is shipped. Today: the VFD finish. Measured on the Brick (study build, 6 Dec 2026, software path,
+1024 x 768, EmulationStation running), ms a whole-frame finish and, at the 30 cap, CPU of all threads:
+
+| VFD finish | ms | at the 30 cap |
+|---|---|---|
+| pygame | 34 | 100% CPU, 22.5 frames a second, 44 ms CPU a frame |
+| C, one core | 20 | 87% CPU, 30 frames a second, 29 ms CPU a frame |
+| C, four cores | 11.8 | 107% CPU, 30 frames a second, 36 ms CPU a frame |
+
+- The Brick's four cores share one clock (one cpufreq policy for cpus 0 to 3), so more cores never run at a lower
+  clock: they only add CPU time. The native core uses one thread, and two only while frames are late.
+- Memory sets the floor: one whole-frame copy is 3.8 ms on the Brick, a blended blit 7 to 8 ms. The C wins by
+  reading and writing the frame twice instead of about eight times.
+- The GPU path gains nothing here: it does the looks on the GPU.
+
 ## The GPU path
 
 `Screen.open()` (see [api.md](api.md#brick_uiscreen)) sends each frame to the GPU once and does the look's mesh,

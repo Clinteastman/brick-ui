@@ -72,7 +72,7 @@ CASES = [(name, step, colour) for name in ("vfd", "dotmatrix") for colour in loo
 
 
 @pytest.mark.parametrize("name,dimmer,colour", CASES)
-def test_partial_equals_whole(name, dimmer, colour):
+def test_partial_equals_whole(name, dimmer, colour, native_path):
     shown, want = run(name, dimmer, colour)
     mean, top = diff(shown, want)
     assert mean < 1 and top <= 8, (mean, top)
@@ -209,7 +209,7 @@ def test_leaving_an_apps_own_look_starts_from_the_frame_as_drawn():
     assert s.get_at((5, 0))[:3] == (255, 255, 255)
 
 
-def test_vfd_make_glow_is_the_glow_the_finish_adds():
+def test_vfd_make_glow_is_the_glow_the_finish_adds(no_native):
     s = pygame.Surface((W, H))
     p = Painter(s, looks.make("vfd"), partial=True)
     base(p)

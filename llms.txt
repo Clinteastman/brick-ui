@@ -25,6 +25,7 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [Dots](docs/dots.md): shapes and pictures made of dots, layers
 - [Glass](docs/glass.md): what is behind, seen through thick glass or plastic (`glass.Glass`, `p.glass`), baked once and re-baked by parts
 - [Speed and battery](docs/speed-and-battery.md): the rules, the GPU path, partial frames (`changed=`), and the measured numbers
+- [Native core](docs/native.md): the looks' pixel work in C (`brick_ui.native`), optional, with a pure-Python fallback; `native.status()` says which path is in use
 
 ## Examples
 

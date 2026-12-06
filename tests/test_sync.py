@@ -120,3 +120,13 @@ def test_stamp_names_cannot_reach_outside(tmp_path):
     assert victim.read_text() == "keep"
     (dest / sync.STAMP).write_text("[]")
     assert sync.read_stamp(dest) is None
+
+
+def test_native_libraries_are_copied_byte_for_byte(tmp_path):
+    app = tmp_path / "app"
+    app.mkdir()
+    sync.sync(app)
+    for lib in (sync.SOURCE / "native").glob("_bui_native-*"):
+        assert (app / "brick_ui" / "native" / lib.name).read_bytes() == lib.read_bytes(), lib.name
+    assert (app / "brick_ui" / "native" / "_bui_native.c").is_file()
+    assert sync.edits(app / "brick_ui") == []
