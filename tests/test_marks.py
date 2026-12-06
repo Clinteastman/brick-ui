@@ -31,6 +31,8 @@ def too_close(trace, n):
         if kind == "fill":  # a box over the screen hides what was drawn under it
             texts = [(r, t) for r, t in texts if not rect.colliderect(r)]
             edges = [e for e in edges if not rect.contains(e[0])]
+        elif kind == "darken":
+            continue
         elif kind == "text":
             texts.append((rect, rest[0]))
         else:
@@ -240,3 +242,71 @@ def test_a_box_over_the_chosen_row_ends_its_mark():
     unlit = sum(look.unlit_drawn())
     for r in lines:
         assert max(sum(s.get_at((x, y))[:3]) for x in range(r.x, r.right) for y in range(r.y, r.bottom)) > unlit
+
+
+def fills_cutting_text(trace):
+    """(fill, text) where a fill drawn after the text covers part of it (a box over the screen covers all of it)."""
+    texts, out = [], []
+    for kind, rect, *rest in trace:
+        if kind == "darken":  # a box over the screen: what was drawn before is behind it
+            texts = []
+        elif kind == "text":
+            texts.append((rect, rest[0]))
+        elif kind == "fill":
+            out += [(tuple(rect), t) for r, t in texts if rect.colliderect(r) and not rect.contains(r)]
+            texts = [(r, t) for r, t in texts if not rect.contains(r)]
+    return out
+
+
+@pytest.mark.parametrize("pitch", dm.PITCHES)
+@pytest.mark.parametrize("scene", sorted(gallery.SCENES))
+def test_no_fill_cuts_into_text_at_any_pitch(scene, pitch):
+    p = Painter(pygame.Surface((W, H)), dm.DotMatrix(pitch=pitch))
+    p.trace = []
+    p.fill()
+    gallery.SCENES[scene](p)
+    assert fills_cutting_text(p.trace) == []
+
+
+@pytest.mark.parametrize("pitch", dm.PITCHES)
+def test_item_rows_chips_clear_the_maker_line(pitch):
+    from brick_ui import parts
+
+    for sel in range(4):
+        p = Painter(pygame.Surface((W, H)), dm.DotMatrix(pitch=pitch))
+        p.trace = []
+        p.fill()
+        parts.item_rows(p, gallery.items(), sel)
+        assert fills_cutting_text(p.trace) == []
+
+
+@pytest.mark.parametrize("pitch", dm.PITCHES)
+@pytest.mark.parametrize("top", range(90, 100))
+def test_item_rows_keep_text_apart_wherever_they_start(pitch, top):
+    """Rows at any y (snapping differs): no text over text and no fill into text, every row chosen in turn."""
+    from brick_ui import parts
+
+    for sel in range(4):
+        p = Painter(pygame.Surface((W, H)), dm.DotMatrix(pitch=pitch))
+        p.trace = []
+        p.fill()
+        parts.item_rows(p, gallery.items(), sel, top=top)
+        assert overlapping_text(p.trace) == [] and fills_cutting_text(p.trace) == [], (sel,)
+
+
+@pytest.mark.parametrize("mark", dm.MARKS)
+def test_a_chosen_card_shows_even_with_nothing_to_light(mark):
+    """Cards whose name is already fully lit and with nothing else on them: the chosen one still looks chosen."""
+    from brick_ui import parts
+    from brick_ui.parts import Item
+    from brick_ui.style import BLUE
+
+    def frame(sel):
+        s = pygame.Surface((W, H))
+        p = Painter(s, dm.DotMatrix(mark=mark))
+        p.fill()
+        parts.item_cards(p, [Item("One", colour=BLUE), Item("Two", colour=BLUE)], sel)
+        p.finish()
+        return pygame.image.tobytes(s, "RGB")
+
+    assert frame(0) != frame(1)

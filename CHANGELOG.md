@@ -40,6 +40,11 @@
   chosen row shows its help.
 - `parts.cell_map` on a dot grid: cells and gaps of whole dots (they came out uneven), and the legend wraps
   instead of running off the screen.
+- Item rows on a dot grid take their layout from the dot letters' heights (`parts.row_heights`: 125 and 215 px
+  at 5 px dots): the chips no longer cover the maker line's last dots, and the count, its word and the trend on
+  the right stay a dot apart.
+- The step trail's underline sits a dot under the dot letters (it covered their last row).
+- A chosen card in dot-matrix has its edge lit in its colour, so it shows even when its name is already fully lit.
 - `Painter.box()` ends the chosen mark of a row it covers, so a toast's lines over the chosen row are not drawn
   as the inverse bar's (off) letters.
 - The keyboard's long input keeps as much of its end as fits (dot letters are wider; the cursor was cut off).

@@ -126,7 +126,8 @@ class Painter:
         text inside in dots fully off, grown to keep a dot round each line (mark "inverse", the default; bar=False
         for big parts with pictures, which are marked "bright"), or its text lights fully and the rest stays a step
         dimmer (mark "bright"). rest: the edge the parts not chosen
-        get (a key's LINE box), drawn round this one too when the look draws no edge of its own."""
+        get (a key's LINE box), drawn round this one too when the look draws no edge of its own; with bar=False
+        it is drawn in colour instead, so a card with nothing to light up still shows it is chosen."""
         rect = pygame.Rect(rect)
         mark = self.look.mark
         if mark == "box":
@@ -138,8 +139,8 @@ class Painter:
             self.s.fill(self.look.marked(self.c(INK), False), rect)  # fully lit
             self._marks.append((rect, True))
             return
-        if rest is not None:
-            self.rect(rest, rect, 2)
+        if rest is not None:  # a big part (a card) is marked by its edge lit in colour; a key keeps rest's edge
+            self.rect(rest if bar else colour, rect, 2)
         self._marks.append((self._snapped(rect), False))
 
     def _grow_bar(self, bar: pygame.Rect, room: pygame.Rect) -> pygame.Rect:
@@ -343,6 +344,8 @@ class Painter:
         self.over.clear()
         self.kept.clear()
         self._marks.clear()
+        if self.trace is not None:
+            self.trace.append(("darken", self.s.get_rect()))
         shade = pygame.Surface(self.s.get_size(), pygame.SRCALPHA)
         shade.fill((0, 0, 0, SHADE_ALPHA))
         self.s.blit(shade, (0, 0))
@@ -732,7 +735,10 @@ def steps(p: Painter, trail, step: int) -> None:
         now = n == step
         p.text(x, TITLE_Y + 4, word, p.small, AMBER if now else DIM)
         if now:
-            p.rect(AMBER, (x, TITLE_BAR - 2, p.width(word, p.small), 3))
+            y, n = TITLE_BAR - 2, p.look.snap
+            if n > 1:  # a dot under the (taller) dot letters, not on their last row
+                y = round((TITLE_Y + 4) / n) * n + p.letters(p.small).get_height() + n
+            p.rect(AMBER, (x, y, p.width(word, p.small), 3))
         if n:
             x -= 34
             p.text(x + 11, TITLE_Y + 4, ">", p.small, LINE)

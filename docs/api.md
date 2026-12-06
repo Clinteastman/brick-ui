@@ -397,7 +397,11 @@ Chips, items, cards:
 - `Item(name, colour=INK, version="", by="", chips=[], what="", link="", count="", count_word="installs",
   trend="", picture=None, faded=False, starred=False)` (dataclass).
 - `thumb(p, item, box)`: the item's picture, or its name on a dark field of its colour.
-- `item_row(p, item, y, on)`: one item as a row. Returns its height (`ROW_SHUT` 104, `ROW_OPEN` 196).
+- `item_row(p, item, y, on)`: one item as a row. Returns its height (`ROW_SHUT` 104, `ROW_OPEN` 196; taller on
+  a dot grid, see `row_heights`).
+- `row_heights(p)`: `(shut, open)` item row heights as this look draws them: `ROW_SHUT` and `ROW_OPEN`, or on a
+  dot grid taller, from the dot letters' heights (125 and 215 at 5 px), so name, maker, chips and lines are a dot
+  apart.
 - `item_rows(p, items, sel, top=TOP, bottom=BOTTOM, first=0, total=None)`: items as rows. Returns how many fit.
   For a long list pass only a window: `first` is its place in the whole list, `total` the whole size, `sel` a
   place in the whole list; the window should reach that many rows either side of `sel`.

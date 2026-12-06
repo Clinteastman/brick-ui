@@ -273,6 +273,31 @@ class Item:
 
 
 ROW_SHUT, ROW_OPEN = 104, 196  # an item's row, and the chosen one with what it does under it
+
+
+def row_heights(p: Painter) -> tuple[int, int]:
+    """(shut, open) heights of an item row as this look draws it. On a dot grid the letters are taller: name, maker,
+    chips and the open row's lines each a dot apart, so the rows are taller than ROW_SHUT and ROW_OPEN."""
+    n = p.look.snap
+    if n <= 1:
+        return ROW_SHUT, ROW_OPEN
+    lay = _row_layout(p, 0)
+    return lay["shut"], lay["open"]
+
+
+def _row_layout(p: Painter, y: int) -> dict:
+    """Where an item row's parts go on a dot grid, from the letters' real heights (whole dots, a dot apart)."""
+    n = p.look.snap
+    snap = lambda v: round(v / n) * n  # noqa: E731
+    big, small = p.letters(p.big).get_height(), p.letters(p.small).get_height()
+    name = snap(y + 8)
+    by = name + big + n
+    chips = by + small + n
+    shut = max(ROW_SHUT, chips + small + 2 * n + 2 * n - y)  # a chip is its letters and a dot round them
+    what = chips + small + 2 * n + n
+    step = line_step(p, p.small, 24)
+    open_ = max(ROW_OPEN, what + 2 * step + small + 2 * n - y)  # two lines of what it does, then its link
+    return {"name": name, "by": by, "chips": chips, "what": what, "step": step, "shut": shut, "open": open_}
 THUMB_W, THUMB_H = 136, 88
 
 
@@ -296,7 +321,9 @@ def thumb(p: Painter, item: Item, box: pygame.Rect) -> None:
 def item_row(p: Painter, item: Item, y: int, on: bool) -> int:
     """One item as a row: picture, a stripe and its name in its colour, version, maker, chips, count on the
     right. The chosen one is edged in amber and grows to say what it does and its link. Returns its height."""
-    h = ROW_OPEN if on else ROW_SHUT
+    grid = p.look.snap > 1
+    lay = _row_layout(p, y) if grid else None
+    h = (lay["open"] if on else lay["shut"]) if grid else ROW_OPEN if on else ROW_SHUT
     if on:
         p.chosen((LEFT - 6, y, RIGHT - LEFT + 12, h - 8), AMBER, 2, bar=False)
     thumb(p, item, pygame.Rect(LEFT + 4, y + 6, THUMB_W, THUMB_H))
@@ -310,20 +337,26 @@ def item_row(p: Painter, item: Item, y: int, on: bool) -> int:
     p.text(x + w + 14, y + 16, p.fit(item.version, 140, p.small), p.small, DIM)
     star = "* " if item.starred else ""
     if item.by or star:
-        p.text(x, y + 44, p.fit(star + "by " + (item.by or "?"), right - x, p.small), p.small,
+        p.text(x, lay["by"] if grid else y + 44, p.fit(star + "by " + (item.by or "?"), right - x, p.small), p.small,
                AMBER if star else DIM)
-    draw_chips(p, x, y + 68, right, item.chips)
+    draw_chips(p, x, lay["chips"] if grid else y + 68, right, item.chips)
     if item.count:
-        p.text(RIGHT - 4, y + 10, item.count, p.body, INK, right=True)
-        p.text(RIGHT - 4, y + 38, item.count_word, p.small, DIM, right=True)
+        cy, wy, ty = y + 10, y + 38, y + 62
+        if grid:  # each a dot under the one above (the dot letters are taller)
+            n = p.look.snap
+            cy = round(cy / n) * n
+            wy = cy + p.letters(p.body).get_height() + n
+            ty = wy + p.letters(p.small).get_height() + n
+        p.text(RIGHT - 4, cy, item.count, p.body, INK, right=True)
+        p.text(RIGHT - 4, wy, item.count_word, p.small, DIM, right=True)
         if item.trend:
-            p.text(RIGHT - 4, y + 62, item.trend, p.small, GREEN, right=True)
+            p.text(RIGHT - 4, ty, item.trend, p.small, GREEN, right=True)
     if on:
+        top, step = (lay["what"], lay["step"]) if grid else (y + 106, 24)
         for i, line in enumerate(p.lines_cut(item.what, RIGHT - x - 10, p.small, 2)):
-            p.text(x, y + 106 + i * line_step(p, p.small, 24), line, p.small, INK)
+            p.text(x, top + i * step, line, p.small, INK)
         if item.link:
-            p.text(x, y + 106 + 2 * line_step(p, p.small, 25), p.fit(item.link, RIGHT - x - 10, p.small), p.small,
-                   DIM)
+            p.text(x, top + 2 * (step if grid else 25), p.fit(item.link, RIGHT - x - 10, p.small), p.small, DIM)
     return h
 
 
@@ -334,7 +367,8 @@ def item_rows(p: Painter, items: list[Item], sel: int, top: int = TOP, bottom: i
     A long list need not be made whole each frame: pass only a window of it, with first (the window's place in the
     whole list) and total (the whole list's size). sel is then a place in the whole list, and the window should
     reach `fits` rows either side of it. The "more above / below" note counts the whole list."""
-    fits = max(1, (bottom - 30 - top - ROW_OPEN) // ROW_SHUT + 1)
+    shut, open_ = row_heights(p)
+    fits = max(1, (bottom - 30 - top - open_) // shut + 1)
     n = first + len(items) if total is None else max(total, first + len(items))
     if not items or n <= 0:
         return fits
@@ -344,7 +378,7 @@ def item_rows(p: Painter, items: list[Item], sel: int, top: int = TOP, bottom: i
     y, last = top, start
     for i in range(start, min(n, start + fits, first + len(items))):
         on = i == sel
-        if y + (ROW_OPEN if on else ROW_SHUT) > bottom - 26:
+        if y + (open_ if on else shut) > bottom - 26:
             break
         y += item_row(p, items[i - first], y, on)
         last = i + 1
