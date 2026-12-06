@@ -20,12 +20,22 @@ one smoothscale a frame).
 from __future__ import annotations
 
 import os
+import time
 
 import pygame
 
 from .style import H, W
 
 MODES = ("auto", "gpu", "software")
+
+
+def refresh_rate() -> int:
+    """The screen's refresh rate in Hz (60 when SDL does not say)."""
+    try:
+        rates = pygame.display.get_desktop_refresh_rates()
+    except (AttributeError, pygame.error):
+        rates = []
+    return next((r for r in rates if r and r > 0), 60)
 
 
 class Screen:
@@ -40,6 +50,9 @@ class Screen:
         self._pictures: dict = {}
         self.real = None  # the display surface, software path at another size
         self.box = None  # where the frame goes on a screen of another size
+        self.refresh = 0  # the screen's refresh rate in Hz on the GPU path (vsync), 0 when unknown
+        self.shown_at = None  # time.monotonic() just after the last frame was shown (on the GPU path: at a vsync)
+        self.ready_at = None  # time.monotonic() when the last frame was ready to show (before waiting for vsync)
 
     @classmethod
     def open(cls, size=(W, H), mode: str | None = None, fullscreen: bool | None = None, title: str = "brick-ui"):
@@ -91,6 +104,7 @@ class Screen:
         self.surface = pygame.Surface(self.size, pygame.SRCALPHA, 32)
         self.surface.fill((0, 0, 0, 255))
         self.mode = "gpu"
+        self.refresh = refresh_rate()
         pygame.mouse.set_visible(False)
 
     def _open_software(self, fullscreen) -> None:
@@ -119,9 +133,12 @@ class Screen:
                 self.real.fill((0, 0, 0))
                 pygame.transform.smoothscale(self.surface, self.box.size, self.real.subsurface(self.box))
             pygame.display.flip()
+            self.shown_at = time.monotonic()
             return
         self.compose(p, changed)
+        self.ready_at = time.monotonic()
         self.renderer.present()
+        self.shown_at = time.monotonic()
 
     def compose(self, p, changed=None) -> None:
         """The GPU part of show() without present(), for tests and screenshots."""

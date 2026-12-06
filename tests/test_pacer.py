@@ -1,4 +1,8 @@
+import math
+import random
+
 import pygame
+import pytest
 
 from brick_ui import looks
 from brick_ui.pacer import Pacer
@@ -61,3 +65,49 @@ def test_events_waits_then_returns(screen):
     assert p.events() == []
     pygame.event.post(pygame.event.Event(pygame.USEREVENT))
     assert [e.type for e in p.events()] == [pygame.USEREVENT]
+
+
+class FakeScreen:
+    """A GPU screen that says 60 Hz but really refreshes at `real` Hz (the Brick measured 60.3): a frame ready at
+    time r is shown at the first vsync after r."""
+
+    mode, refresh = "gpu", 60
+
+    def __init__(self, real=60.3):
+        self.real = real
+        self.shown_at = self.ready_at = None
+
+    def show(self, ready):
+        self.ready_at = ready
+        self.shown_at = math.ceil(ready * self.real + 1e-9) / self.real
+        return self.shown_at
+
+
+@pytest.mark.parametrize("real", [59.7, 60.3])
+@pytest.mark.parametrize("work_ms", [3, 9, 14, 20, 26])
+def test_moving_frames_land_on_every_second_vsync(work_ms, real):
+    """At 30 on a 60 Hz screen, frames taking 3 to 26 ms (give or take 3 ms) are shown exactly two vsyncs apart:
+    evenly spaced, never faster than the cap."""
+    rnd = random.Random(work_ms)
+    now = [0.0]
+    screen = FakeScreen(real)
+    pacer = Pacer(fps=30, clock=lambda: now[0], screen=screen)
+    shown = []
+    while len(shown) < 200:
+        if pacer.due(moving=True):
+            work = max(0.5, work_ms + rnd.uniform(-3, 3)) / 1000
+            shown.append(screen.show(now[0] + work))
+            now[0] = screen.shown_at  # present() returns at the vsync
+        else:
+            now[0] += max(pacer.timeout(moving=True), 1e-4)
+    gaps = {round((b - a) * real) for a, b in zip(shown[5:], shown[6:])}
+    assert gaps == {2}, gaps
+
+
+def test_frame_rate_is_one_constant(monkeypatch):
+    from brick_ui import style
+
+    assert Pacer().fps == style.FRAME_RATE == 30
+    monkeypatch.setattr(style, "FRAME_RATE", 60)
+    assert Pacer().fps == 60
+    assert Pacer(fps=24).fps == 24

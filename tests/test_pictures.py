@@ -57,3 +57,19 @@ def test_dot_matrix_text_lights_whole_dots(size):
             assert all(cell) or not any(cell), (size, gx, gy)
             lit += all(cell)
     assert lit > 20
+
+
+@pytest.mark.parametrize("name", ["plain", "vfd", "dotmatrix"])
+def test_still_pictures_from_a_layer_match_drawing_them(name):
+    """Off pictures come from a kept layer; they must look exactly as drawing them each frame did."""
+    look = looks.make(name)
+    a, b = pygame.Surface((400, 400)), pygame.Surface((400, 400))
+    for surf in (a, b):  # on a pattern, so a see-through part that is not see-through would show
+        for y in range(0, 400, 10):
+            surf.fill((30, 60 + y % 50, 90), (0, y, 400, 10))
+    pictures._STILL.clear()
+    for pic in pictures.PICTURES:
+        pictures.pictogram(Painter(a, look), pic, 200, 200, 120, (90, 170, 255), 0.5, on=False)
+        pictures.PICTURES[pic](pictures.Pen(Painter(b, look), 200, 200, 120, (90, 170, 255), False, 0.0), 0.5)
+    assert pygame.image.tostring(a, "RGB") == pygame.image.tostring(b, "RGB")
+    assert pictures._STILL

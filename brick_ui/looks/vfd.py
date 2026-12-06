@@ -149,6 +149,7 @@ class Vfd(Look):
         self.wires = None
         self.glow = None  # the last glow, full size, added every frame
         self.glow_every = GLOW_EVERY
+        self.changes = 0
         self._frame = 0
 
     def map_colour(self, rgb: tuple) -> tuple:
@@ -223,6 +224,7 @@ class Vfd(Look):
 
     def changed(self) -> None:
         self.glow = None
+        self.changes += 1  # the GPU finish redoes its glow when this moves
 
     def finish(self, s: pygame.Surface) -> None:
         """The light through the mesh, the glow around it, the glass behind it and the wires in front."""

@@ -16,6 +16,12 @@ Power (--power, on the Brick): for each look at the top step, three ways an app 
 Samples the battery (/sys/class/power_supply: power, or current x voltage), the CPU load (/proc/stat) and clock
 (cpufreq) twice a second. Only meaningful on battery (unplugged); the status is printed.
 
+Capped (--capped, the battery figure): each look and screen run for --seconds as an app runs them, with the Pacer
+at the frame cap (--fps, default the library's FRAME_RATE or 30): list scrolled by a press every 0.11 s, home and
+playing moving. Gives ms of work a frame (draw + show, median and p95), this process's CPU % (its CPU time over
+the wall time: what the battery pays for), the frames a second reached, and the spacing between frames (median and
+p95, in ms; even spacing is what stops judder).
+
 On the Brick the real screen is used (full screen, as a Port does) unless --headless, which draws into a plain
 surface with no display at all (the Brick's SDL has no dummy driver), so it runs while an app has the screen;
 flip is then 0. --save writes the results as markdown to bench/<host>-<what>-<date>.md.
@@ -221,12 +227,68 @@ def save(kind: str, lines: list[str]) -> Path:
     return out
 
 
+def make_pacer(look, fps, shown):
+    """A Pacer at fps; paced to the screen's refresh when this brick-ui can (Pacer(screen=...))."""
+    try:
+        return Pacer(look, fps=fps, screen=shown)
+    except TypeError:  # an older brick-ui
+        return Pacer(look, fps=fps)
+
+
+def run_capped(screen, look_name: str, screen_name: str, seconds: float, fps: float, flip: bool) -> dict:
+    """One look and screen as an app runs them, capped at fps, for seconds."""
+    look = looks.make(look_name)
+    shown = None if isinstance(screen, pygame.Surface) else screen
+    p = Painter(screen if shown is None else shown.surface, look)
+    pacer = make_pacer(look, fps, shown)
+    moving = screen_name != "list"
+    draw = SCREENS[screen_name]
+    sel, next_press = 0, 0.0
+    work, starts = [], []
+    t0, c0 = time.perf_counter(), time.process_time()
+    t_end = time.monotonic() + seconds
+    while time.monotonic() < t_end:
+        now = time.monotonic()
+        if not moving and now >= next_press:
+            sel, next_press = sel + 1, now + 0.11
+            pacer.wake()
+        if pacer.due(moving):
+            a = time.perf_counter()
+            if screen_name == "list":
+                draw(p, pacer.drawn, sel)
+            else:
+                draw(p, pacer.drawn)
+            if shown is not None:
+                shown.show(p)
+            else:
+                p.finish()
+                if flip:
+                    pygame.display.flip()
+            b = time.perf_counter()
+            work.append((b - a) * 1000)
+            starts.append(b)
+        if flip:
+            pygame.event.pump()
+        wait = pacer.timeout(moving)
+        if not moving:
+            wait = min(wait, max(0.0, next_press - time.monotonic()))
+        if wait > 0:
+            time.sleep(wait)
+    wall, cpu = time.perf_counter() - t0, time.process_time() - c0
+    gaps = [(b - a) * 1000 for a, b in zip(starts[3:], starts[4:])] or [0.0]
+    work = work[3:] or [0.0]
+    return {"median": statistics.median(work), "p95": p95(work), "cpu": cpu / wall * 100, "fps": len(starts) / wall,
+            "gap": statistics.median(gaps), "gap_p95": p95(gaps)}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", type=int, default=90)
     ap.add_argument("--window", action="store_true")
     ap.add_argument("--headless", action="store_true", help="no display: draw into a surface")
     ap.add_argument("--power", action="store_true")
+    ap.add_argument("--capped", action="store_true", help="each look and screen at the frame cap: ms, CPU %%")
+    ap.add_argument("--fps", type=float, default=None, help="the cap for --capped (default FRAME_RATE or 30)")
     ap.add_argument("--seconds", type=float, default=20)
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--render", choices=("software", "gpu"), help="show through brick_ui.screen.Screen this way")
@@ -251,9 +313,26 @@ def main(argv=None) -> int:
         flip = not opts.headless
     head = "%s, display %s, SDL %s, pygame %s, %s" % (socket.gethostname(), driver, pygame.get_sdl_version(),
                                                        pygame.version.ver, time.strftime("%Y-%m-%d %H:%M"))
-    lines = ["# brick-ui bench: %s" % ("power" if opts.power else "frame times"), "", head, ""]
+    what = "capped" if opts.capped else "power" if opts.power else "frames"
+    lines = ["# brick-ui bench: %s" % {"capped": "at the frame cap", "power": "power", "frames": "frame times"}[what],
+             "", head, ""]
     print(head, flush=True)
-    if opts.power:
+    if opts.capped:
+        from brick_ui import style
+
+        fps = opts.fps or getattr(style, "FRAME_RATE", 30)
+        lines += ["At a cap of %g frames a second, %g s each. Work: ms a frame (draw + show), median and p95. CPU: this"
+                  % (fps, opts.seconds), "process's CPU time over wall time. Spacing: ms between frames, median and p95.",
+                  "", "| Look | Screen | Work | Work p95 | CPU % | Frames/s | Spacing | Spacing p95 |",
+                  "|---|---|---|---|---|---|---|---|"]
+        for name in looks.READY:
+            for screen_name in SCREENS:
+                r = run_capped(screen, name, screen_name, opts.seconds, fps, flip)
+                row = "| %s | %s | %.1f | %.1f | %.0f | %.1f | %.1f | %.1f |" % (
+                    name, screen_name, r["median"], r["p95"], r["cpu"], r["fps"], r["gap"], r["gap_p95"])
+                lines.append(row)
+                print(row, flush=True)
+    elif opts.power:
         b = battery()
         lines += ["Battery: %s, %s%%." % (b["status"], b["capacity"]), "",
                   "| Look | Way | Power mW | CPU % | CPU MHz | Frames/s |", "|---|---|---|---|---|---|"]
@@ -280,7 +359,7 @@ def main(argv=None) -> int:
                     lines.append(row)
                     print(row, flush=True)
     if opts.save:
-        print("saved", save("power" if opts.power else "frames", lines))
+        print("saved", save(what, lines))
     pygame.quit()
     return 0
 

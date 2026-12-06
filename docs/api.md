@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.3.1, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.4.0, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, Painter, draw_keyboard, dots, fonts, 
                       pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.3.1"`.
+`brick_ui.__version__` is `"0.4.0"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -125,7 +125,11 @@ screen.show(p)                              # instead of p.finish() and pygame.d
   pixels changed in place.
 - `grab()`: what is on the screen, as a surface (slow on the GPU path; for tests and screenshots).
 - `close()`: free the GPU things and the window.
+- `refresh`: the screen's refresh rate in Hz on the GPU path (0 when unknown). `shown_at`: `time.monotonic()` just
+  after the last frame was shown (on the GPU path: at its vsync). `ready_at`: when the last frame was ready, before
+  the wait for the vsync. The Pacer reads these.
 - `MODES`: `("auto", "gpu", "software")`.
+- `refresh_rate()`: the screen's refresh rate in Hz (60 when SDL does not say).
 
 ## brick_ui.gpu
 
@@ -338,15 +342,19 @@ Attributes: `text`, `row`, `col`, `done_key`, `max_text`.
 
 ## brick_ui.pacer
 
-### `Pacer(look=None, fps=FPS_MOVING, idle=FPS_REST, clock=time.monotonic)`
+### `Pacer(look=None, fps=None, idle=FPS_REST, clock=time.monotonic, screen=None)`
+
+`fps` None means `style.FRAME_RATE` (30). `screen`: the `Screen`; on the GPU path moving frames are paced to its
+vsync (every second refresh at 30 on 60 Hz).
 
 - `events(moving=False)`: the waiting events, sleeping first for up to `timeout()` if there are none.
 - `due(moving=False)`: True if a frame should be drawn now (and counts it).
 - `wake()`: the screen changed; also calls `look.changed()`.
 - `set_look(look)`: a new look; also wakes.
 - `timeout(moving=False)`: how long `events()` may wait, in seconds.
+- `synced()`: True when frames are paced to the screen's vsync.
 
-Attributes: `look`, `fps`, `idle`, `dirty`, `drawn` (frames allowed so far). See [pacer.md](pacer.md).
+Attributes: `look`, `fps`, `idle`, `screen`, `dirty`, `drawn` (frames allowed so far). See [pacer.md](pacer.md).
 
 ## brick_ui.pictures
 
@@ -416,7 +424,8 @@ The palette and spacing sheet.
   712, `FOOT` 742, `RULE_W`.
 - Rows and boxes: `ROW` 44, `BIG_ROW` 72, `SETTING_STEPS`, `SETTING_STEP_MIN`, `LABEL_W`, `SHADE_ALPHA`, `MENU_W`,
   `MENU_ROW`, `TOAST_S` (5 s), `CHIP_H`, `CHIP_PAD`, `CHIP_GAP`, `HOLD_S` (2 s).
-- Frame rates: `FPS_MOVING` 30, `FPS_REELS` 24, `FPS_REST` 15, `FPS_DARK` 6.
+- Frame rates: `FRAME_RATE` 30 (the one cap for moving screens; an app may set it to 60 before making its Pacer),
+  `FPS_MOVING` 30 (the same, for older apps), `FPS_REELS` 24, `FPS_REST` 15, `FPS_DARK` 6.
 - `dim(colour, by=0.38)`: a colour at a share of its brightness. `style.dim(GREEN, 0.5)`
 - `lift(colour, floor=170)`: lifted so its brightest channel is at least `floor`.
 - `item_colour(hexa=None, key="")`: an item's colour from `"#rrggbb"`, lifted to show on black; without one, one of

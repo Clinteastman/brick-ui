@@ -26,7 +26,7 @@ Beside the copy, `VENDORED.json` says:
 ```json
 {
   "package": "brick_ui",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "commit": "<the brick-ui commit, with -dirty if brick_ui had changes not committed>",
   "synced": "<the date>",
   "from": "https://github.com/Clinteastman/brick-ui",

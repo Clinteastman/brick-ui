@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 (December 2026)
+
+- **30 frames a second by default, set in one place**: `style.FRAME_RATE` (30) is the Pacer's default cap for
+  moving screens. An app that wants 60 sets `brick_ui.style.FRAME_RATE = 60` once at start, or passes
+  `Pacer(fps=60)`. `FPS_MOVING` stays as the same number for older apps.
+- **Paced to the vsync**: `Pacer(look, screen=screen)` with a `Screen` on the GPU path lands moving frames on every
+  second refresh of a 60 Hz panel, evenly spaced, with no judder even when the panel runs at 59.7 or 60.3 Hz.
+  `Screen` gains `refresh`, `shown_at` and `ready_at`; `screen.refresh_rate()` and `pacer.synced()` are new.
+- **Cheaper frames**: still line pictures are drawn once and kept (a tight colour-keyed copy, fast to blit on the
+  Brick); the VFD's GPU finish draws its wires as two textures instead of two fills per wire, and redoes its glow
+  every third frame (or at once after `look.changed()`), as the CPU finish does.
+- **Bench**: `tools/bench.py --capped [--fps N]` runs each look and screen at the cap and gives ms a frame, CPU %
+  and the spacing of frames.
+
 ## 0.3.0 (December 2026)
 
 - **GPU path**: `brick_ui.screen.Screen` opens the display with SDL's renderer and does each look's finish on the
