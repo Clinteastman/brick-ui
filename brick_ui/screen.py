@@ -159,6 +159,8 @@ class Screen:
                     p.kept.clear()
                     return False
                 changed = []  # a picture on top was redrawn in place (changed()): show it
+        else:
+            p.forget_auto()  # shown without "auto": the next "auto" frame starts whole
         self.compose(p, changed)
         wait = (self.hold_until or 0) - time.monotonic()
         if wait > 0:

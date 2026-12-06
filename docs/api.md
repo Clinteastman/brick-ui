@@ -81,6 +81,8 @@ Pictures:
   See [partial frames](speed-and-battery.md#partial-frames).
 - `changed_on_top()`: for `changed="auto"`: a picture on top was redrawn in place (the same object), so the next
   frame is shown even if nothing else changed.
+- `forget_auto()`: a frame was shown without `"auto"`, so the next `"auto"` frame is finished whole. `finish()` and
+  `screen.show()` call it themselves.
 - `auto()`: the step of `finish("auto")` that compares the frame: the rects that changed, `None` for a whole
   finish, or `False` when nothing changed. `screen.show(p, "auto")` uses it on the GPU path.
 

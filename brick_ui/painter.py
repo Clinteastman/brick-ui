@@ -50,6 +50,7 @@ class Painter:
         self._tops = None
         self._tops_seen = None
         self._sums = None
+        self._live = []  # (picture, where) of each live picture on top in the last "auto" frame
         self._show_next = False
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
 
@@ -239,6 +240,11 @@ class Painter:
         if nothing else changed."""
         self._show_next = True
 
+    def forget_auto(self) -> None:
+        """A frame was shown without "auto": the next "auto" frame is finished whole."""
+        self._drawn = self._shown = self._tops = None
+        self._live = []
+
     def auto(self):
         """For changed="auto": compare the frame just drawn (all of it) with the last one. Returns the rects that
         differ, None when the whole frame must be finished (the first frame, a new look, COLOUR, DIMMER or size),
@@ -253,11 +259,19 @@ class Painter:
             self._drawn = s.copy()
             self._drawn_for = key
             self._sums = sums
+            self._live = [(t.picture, pygame.Rect(t.at)) for t in self.over if getattr(t, "live", False)]
             self._show_next = False
             return None
         bands = [i for i, (a, b) in enumerate(zip(sums, self._sums)) if a != b]
         self._sums = sums
         rects = areas.diff(s, self._drawn, bands=bands) if bands else []
+        # a live picture that moved, came or went: the frame under its box is drawn dark only while it shows there,
+        # so its old and new boxes are changed even where the frame as drawn is the same
+        live = [(t.picture, pygame.Rect(t.at)) for t in self.over if getattr(t, "live", False)]
+        moved = ([at for pic, at in live if (pic, at) not in self._live]
+                 + [at for pic, at in self._live if (pic, at) not in live])
+        self._live = live
+        rects += areas.clipped(moved, s.get_rect())
         for r in rects:
             self._drawn.blit(s, r, r)
         if not rects and same_tops and not self._show_next:
@@ -283,7 +297,7 @@ class Painter:
             if changed != "auto":
                 raise ValueError("changed is None, a list of rects or \"auto\", not %r" % changed)
             return self._finish_auto()
-        self._drawn = self._shown = self._tops = None  # the next "auto" frame is finished whole
+        self.forget_auto()
         self._finish(changed)
         return True
 

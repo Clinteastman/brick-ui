@@ -258,3 +258,37 @@ def test_auto_with_a_live_picture(name):
         LivePicture(dev).draw(q, box)
         q.finish()
         assert diff(s, want)[1] == 0, f
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_live_picture_that_moves_or_goes_leaves_no_dark_box(name):
+    from brick_ui import LivePicture
+
+    dev = pygame.Surface((240, 240))
+    dev.fill((200, 120, 20))
+    s = pygame.Surface((W, H))
+    p, live = Painter(s, looks.make(name)), LivePicture(dev)
+    for f, box in enumerate([(260, 100, 240, 240), (260, 100, 240, 240), (500, 300, 240, 240), None, None]):
+        screen(p, 3)
+        if box:
+            live.draw(p, pygame.Rect(box))
+        if not p.finish("auto"):
+            assert f == 4  # the same as frame 3: nothing to show
+            continue
+        want = pygame.Surface((W, H))
+        q = Painter(want, looks.make(name))
+        screen(q, 3)
+        if box:
+            LivePicture(dev).draw(q, pygame.Rect(box))
+        q.finish()
+        assert diff(s, want)[1] == 0, f
+
+
+def test_gpu_show_without_auto_forgets_the_auto_frame(gpu_screen):
+    p = Painter(gpu_screen.surface, looks.make("vfd"))
+    screen(p, 0)
+    gpu_screen.show(p, "auto")
+    screen(p, 1)
+    gpu_screen.show(p)  # an ordinary frame
+    screen(p, 0)
+    assert gpu_screen.show(p, "auto") is True  # frame 0 again: shown, not taken as unchanged
