@@ -311,3 +311,17 @@ def test_glass_maps_bend_by_thickness_frost_and_dimples():
     assert dx[2, 0] > 0 and dx[2, 4] < 0 and abs(dx).max() <= 2
     lit = glass_maps.facets(np.ones((10, 10)), cell=5, light=(-1, 0))
     assert lit[2, 0] > lit[2, 4]  # the left side rises away from a light on the left: it faces it
+
+
+@pytest.mark.parametrize("haze_colour", [(128, 128, 128), None])
+def test_frost_haze_comes_after_the_haze(haze_colour):
+    """Full frost haze toward a colour ends at that colour, whatever the ordinary haze added first."""
+    behind = pygame.Surface(SIZE)
+    behind.fill((200, 200, 200))
+    full = pygame.Surface(SIZE)
+    full.fill((255, 255, 255))
+    flat = pygame.Surface(SIZE)
+    flat.fill((0, 0, 0))
+    out = glass.Glass(flat, bend=0, thickness=full, haze=0.5, haze_colour=haze_colour, frost=full, frost_blur=0,
+                      frost_haze=1.0, frost_colour=(100, 100, 100)).bent(behind)
+    assert all(abs(v - 100) <= 3 for v in out.get_at((120, 80))[:3])

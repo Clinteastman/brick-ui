@@ -297,6 +297,10 @@ class Glass:
         haze = min(1.0, max(0.0, haze))
         fr = _red(thickness_surface(frost, self.size)) if frost is not None else None
         fh = min(1.0, max(0.0, frost_haze)) if fr is not None else 0.0
+        # the frost's haze comes after the ordinary haze: both what is behind and that haze's colour are kept by
+        # 1 - frost_haze x the map, then frost_colour is added by the rest
+        frost_keep_haze = (_looked_up(fr, self.size, _colours(lambda b: [255 * (1 - fh * b / 255)] * 3))
+                           if fh > 0 else None)
         self.mult = None
         if tint_amount > 0 or f is not None or haze > 0 or fh > 0:
             self.mult = _looked_up(t, self.size, _colours(lambda b: [
@@ -304,16 +308,20 @@ class Glass:
             if f is not None:
                 self.mult.blit(_looked_up(f, self.size, _colours(lambda b: [255 - b] * 3)), (0, 0),
                                special_flags=pygame.BLEND_RGB_MULT)
-            if fh > 0:  # the frost's haze: out * (1 - a) + frost_colour * a, a = frost_haze x the map
-                self.mult.blit(_looked_up(fr, self.size, _colours(lambda b: [255 * (1 - fh * b / 255)] * 3)),
-                               (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+            if frost_keep_haze is not None:  # the frost's haze: out * (1 - a) + frost_colour * a
+                self.mult.blit(frost_keep_haze, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
         # what is added: the haze's colour by thickness, the room seen in the edges, and the shine
         self.add = None
         self.haze_weight = None  # with haze_colour None: the haze's weight, for each Bake to colour by its mean
         if haze > 0 and haze_colour is None:
             self.haze_weight = _looked_up(t, self.size, _colours(lambda b: [255 * haze * b / 255] * 3))
+            if frost_keep_haze is not None:
+                self.haze_weight.blit(frost_keep_haze, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
         elif haze > 0 and any(haze_colour[:3]):
-            self._add(_looked_up(t, self.size, _colours(lambda b: [c * haze * b / 255 for c in haze_colour[:3]])))
+            hz = _looked_up(t, self.size, _colours(lambda b: [c * haze * b / 255 for c in haze_colour[:3]]))
+            if frost_keep_haze is not None:
+                hz.blit(frost_keep_haze, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+            self._add(hz)
         if f is not None and any(reflect[:3]):
             self._add(_looked_up(f, self.size, _colours(lambda b: [c * b / 255 for c in reflect[:3]])))
         if fh > 0 and any(frost_colour[:3]):
