@@ -192,3 +192,29 @@ def test_app_only_keeps_its_mesh(tmp_path):
     settings.press_row(a, "This app only", "a")
     settings.press_row(a, "MESH", "right")  # its own mesh: Fine
     assert make(tmp_path, "fm1").mesh == "fine" and make(tmp_path, "tapedeck").mesh == "bold"
+
+
+def test_fm1_settings_loop_unchanged_on_vfd(tmp_path):
+    """FM-1's screen as written before MESH: draws settings.rows(display), wraps the cursor with
+    % len(settings.ROWS) and presses that index. On VFD every index reaches the row drawn there, nothing else."""
+    s = make(tmp_path)
+    s.set("look", "vfd")
+    sel = 0
+    for step in range(2 * len(settings.ROWS)):
+        drawn = settings.rows(s)
+        assert len(drawn) == len(settings.ROWS)
+        name = drawn[sel][0]
+
+        def state():
+            return {"COLOUR": s.colour(), "DIMMER": s.dimmer, "This app only": s.app_only, "MESH": s.mesh}
+
+        before = state()
+        if name != "LOOK":  # stay on VFD
+            assert settings.press(s, sel, "right")
+            after = state()
+            if name == "This app only":  # back to shared brings the shared COLOUR and DIMMER back, as always
+                assert after[name] != before[name] and after["MESH"] == before["MESH"]
+            else:
+                assert {k for k in before if before[k] != after[k]} == {name}, name  # that row's value only
+        sel = (sel + 1) % len(settings.ROWS)
+    assert s.look_name == "vfd" and s.mesh == "bold"
