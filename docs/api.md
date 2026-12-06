@@ -79,8 +79,11 @@ Pictures:
   returns `False` (nothing to show; the surface holds the frame as drawn). Otherwise only the changed bands are
   finished, pixel for pixel as a whole finish, and it returns `True`. The first frame, and the first after a new
   look, COLOUR or DIMMER, is finished whole by itself. Things on top that move or change also make a frame show.
+  Plain on the CPU path has nothing to save: `"auto"` finishes the frame whole, as without it, and returns `True`.
   When more than half the frame changed, it is finished whole the normal way at once (no compare of columns, no
-  copies; the look drops its partial layers) and `moving` is `True`; the VFD glow then lags as without `"auto"`.
+  copies; the look drops its partial layers) and `moving` is `True`; the VFD glow then lags as without `"auto"` (not with `partial=True`: the layers are kept
+  for the app's own partial frames). A whole `finish()` after `"auto"` frames drops the look's layers too, unless
+  `partial` is set.
   See [partial frames](speed-and-battery.md#partial-frames).
 - `moving`: the last `"auto"` frame changed more than half the frame and was finished whole the normal way.
 - `changed_on_top()`: for `changed="auto"`: a picture on top was redrawn in place (the same object), so the next
@@ -310,7 +313,8 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
   `finish()` wrote on the frame: rects (none for plain), or `None` for all of it. The Painter uses it to put a live
   picture back only where the look wrote over it.
 - `rest()`: stop keeping layers for partial finishes until the next `finish(surface, changed)`; the next whole
-  finish is a normal one (the Painter calls it on a `"auto"` frame where most of the frame changed).
+  finish is a normal one (the Painter calls it on a `"auto"` frame where most of the frame changed, and on a whole
+  `finish()` when `partial` is not set).
 - `can_redo(size)`: the next `finish(surface, changed)` on a frame of this size will redo only what the rects
   affect (each lined up on `GRID` and grown by `REACH`), not the whole frame.
 

@@ -71,13 +71,19 @@ of each band of 16 rows from the last frame, checks the new frame against them, 
 
 - **nothing changed** (and nothing on top moved): no finish, no flip or present. `show()` returns `False`.
 - **some bands changed**: on the GPU path only those bands are sent. On the CPU path VFD and dot-matrix finish only
-  the columns that changed in them (a partial finish), unless that would redo more than half the frame; plain has
-  nothing to redo. Pixel for pixel the same as a whole finish (tests check it).
+  the columns that changed in them (a partial finish), unless that would redo more than half the frame. Pixel for pixel the same as a whole finish (tests check it).
 - **more than half the frame changed** (the changed bands, grown by the look's reach): finished whole the normal
   way at once. No compare of columns and no copies; VFD and dot-matrix stop keeping their partial layers. So a
   moving frame costs a whole finish plus the check, and the VFD glow lags as without `"auto"` (redone every third
   frame). The next frame that changes little is finished whole once more, to build the layers again.
 - **the first frame, or the first after a new look, COLOUR or DIMMER**: finished whole, by itself.
+- **plain on the CPU path**: no compare. Plain's finish does nothing, so the check could only save the flip of a
+  frame where nothing at all changed, and costs more than that saves. `"auto"` finishes the frame whole, as without
+  it, and `show()` returns `True`.
+
+An app may also finish some frames whole (`changed=None`) and others with `"auto"`, for example whole when the
+chosen line moves. Unless the Painter was made with `partial=True`, such a whole finish costs what it costs
+without `"auto"`: the look drops the layers the `"auto"` frames kept.
 
 **The rule:** use `"auto"` for screens that are mostly still (menus, an idle player, a progress bar). It is not
 worth it for a screen that scrolls or moves all the time: finding what changed costs 3 to 5 ms a frame on the

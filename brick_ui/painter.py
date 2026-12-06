@@ -269,9 +269,11 @@ class Painter:
         bands = [] if first else [i for i, (a, b) in enumerate(zip(sums, self._sums)) if a != b]
         self._sums, self._drawn_for = sums, key
         self.moving = False
-        if not first and exact and _area(_band_reach(bands, look, s)) > AUTO_WHOLE * _area([s.get_rect()]):
+        if (not first and exact and look.GRID and not self.partial
+                and _area(_band_reach(bands, look, s)) > AUTO_WHOLE * _area([s.get_rect()])):
             # most of the frame changed (the bands, grown by the look's reach): finish it whole at once, as the look
-            # does without partial frames, with no copy and no column search
+            # does without partial frames, with no copy and no column search. Not when the app asked for partial
+            # frames (partial=True): its next finish(changed) needs the layers kept
             self._drawn = None
             self.moving = True
             self._live = live
@@ -322,11 +324,20 @@ class Painter:
             changed = None  # the last frame was skipped by "auto", so s is the frame as drawn, all of it: finish it
         self._left_as_drawn = False
         self.forget_auto()
+        if changed is None and not self.partial and _takes_changed(self.look):
+            # no partial frames asked for (an app may mix whole frames with "auto" ones): the look keeps no layers
+            # from earlier "auto" frames, so this whole finish costs what it costs without them
+            self.look.rest()
         self._finish(changed)
         return True
 
     def _finish_auto(self) -> bool:
         s, look = self.s, self.look
+        if type(look).finish is _looks.Look.finish:
+            # plain: its finish does nothing, so the compare (3 to 5 ms on the Brick) could save only the flip of a
+            # frame where nothing at all changed, and costs more than it saves: finish the frame as without "auto"
+            self.finish(None)
+            return True
         rects = self.auto()
         self._left_as_drawn = rects is False
         if rects is False:
@@ -345,24 +356,24 @@ class Painter:
             reach = areas.merge((areas.grown(areas.aligned(r, look.GRID, bounds), look.REACH, bounds) for r in rects),
                                 tight=True)
             if _area(reach) > AUTO_WHOLE * _area([bounds]):
-                rects = None  # most of the frame: finished whole the light way, as below
-                self.moving = True
-                self._drawn = None
+                rects = None  # most of the frame: finished whole (the light way, as below, unless partial=True)
+                self.moving = not self.partial
+                self._drawn = None if self.moving else self._drawn
             elif not look.can_redo(s.get_size()) or self._shown is None or self._shown.get_size() != s.get_size():
                 rects = None  # it would finish the whole frame anyway
             else:
                 # s holds the frame as drawn everywhere: outside the changed parts put back what was shown
                 for piece in areas.minus(s.get_rect(), rects):
                     s.blit(self._shown, piece, piece)
-        if rects is None and self.moving and rewrites:
+        if rects is None and self.moving and rewrites and not self.partial:
             look.rest()  # whole finishes as without partial frames: no kept layers, the VFD glow every third frame
-            self.partial = False
             self._finish(None)
             self._shown = None  # the next frame that changes little is finished whole again, keeping layers
             return True
-        self.partial = True
+        was, self.partial = self.partial, True  # for this frame only: the app's own whole frames keep nothing
         last_tops = [at for _under, at in self._under]
         self._finish(rects)
+        self.partial = was
         if not rewrites:
             self._shown = None
         elif rects is None or look.written(s.get_rect()) is None:

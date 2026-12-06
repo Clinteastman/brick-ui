@@ -7,7 +7,7 @@ import random
 import pygame
 import pytest
 
-from brick_ui import Painter, areas, looks
+from brick_ui import Painter, areas, looks, style
 from brick_ui.screen import Screen
 
 W, H = 1024, 768
@@ -64,13 +64,13 @@ def test_auto_equals_a_whole_finish(name, dimmer):
         shown = p.finish("auto")
         # frames 4 and 5 are the same as 3; after a frame that changed most of the frame, the first still frame is
         # shown once more (finished whole, keeping layers again)
-        assert shown is (f not in (4, 5) or (f == 4 and moving)), f
+        assert shown is (name == "plain" or f not in (4, 5) or (f == 4 and moving)), f  # plain: always whole
         moving = p.moving
         if shown and not moving:
             assert diff(s, whole(look, f, pic))[1] == 0, f  # pixel for pixel
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", ("vfd", "dotmatrix"))
 def test_a_still_frame_is_not_finished(name):
     s = pygame.Surface((W, H))
     p = Painter(s, looks.make(name))
@@ -86,6 +86,18 @@ def test_a_still_frame_is_not_finished(name):
     screen(p, 4)
     p.changed_on_top()  # a picture on top redrawn in place
     assert p.finish("auto") is True
+
+
+def test_plain_on_the_cpu_finishes_whole_without_a_compare(monkeypatch):
+    """Plain on the CPU path: its finish does nothing, so "auto" finishes the frame as without it (no checksums,
+    which would cost more than the flip they could save) and every frame is shown."""
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"))
+    monkeypatch.setattr(areas, "sums", lambda *_a: pytest.fail("compared"))
+    for f in (0, 3, 4, 4):
+        screen(p, f)
+        assert p.finish("auto") is True
+        assert diff(s, whole(p.look, f))[1] == 0
 
 
 def test_a_picture_that_moves_is_shown():
@@ -350,3 +362,76 @@ def test_a_frame_that_changes_most_is_finished_whole_keeping_nothing(name):
     assert diff(s, whole(look, 1, draw=draw))[1] == 0
     draw(p, 1)
     assert p.finish("auto") is False
+
+
+@pytest.mark.parametrize("name", ("vfd", "dotmatrix"))
+def test_a_whole_finish_after_auto_frames_keeps_nothing(name):
+    """An app that finishes whole when most of the frame changes and with "auto" otherwise (FM-1): the whole
+    finish drops the layers the "auto" frames kept, so it costs what it costs without "auto", and it comes out as
+    a new look's whole finish of the same frame. The next "auto" frame is finished whole, then partial again."""
+    s = pygame.Surface((W, H))
+    look = looks.make(name)
+    p = Painter(s, look)
+    for f in range(3):
+        screen(p, f)
+        p.finish("auto")
+    assert look._partial and look._raw is not None  # a partial finish keeps layers
+    screen(p, 8)
+    look.changed()  # as FM-1 does when the chosen line moves
+    assert p.finish() is True
+    assert not look._partial and look._raw is None and not p.partial
+    assert diff(s, whole(look, 8))[1] == 0
+    screen(p, 9)
+    assert p.finish("auto") is True  # starts again from a whole finish
+    assert diff(s, whole(look, 9))[1] == 0
+    screen(p, 10)
+    assert p.finish("auto") is True and look.redone is not None  # partial again
+    assert diff(s, whole(look, 10))[1] == 0
+
+
+def test_partial_frames_asked_for_keep_their_layers_over_whole_finishes():
+    """partial=True: the app passes changed= too, so a whole finish keeps the layers a partial frame needs."""
+    s = pygame.Surface((W, H))
+    look = looks.make("vfd")
+    p = Painter(s, look, partial=True)
+    screen(p, 0)
+    p.finish("auto")
+    screen(p, 1)
+    p.finish()
+    assert look._partial and look._raw is not None and p.partial
+
+
+@pytest.mark.parametrize("name", ("vfd", "dotmatrix"))
+def test_partial_true_keeps_layers_through_moving_auto_frames(name):
+    """partial=True: an "auto" frame that changes most keeps the layers, so a finish(changed) after it is exact."""
+    s = pygame.Surface((W, H))
+    look = looks.make(name)
+    p = Painter(s, look, partial=True)
+    bar = pygame.Rect(600, 700, 400, 20)
+
+    def draw(q, f, _pic=None):
+        q.fill()
+        for i in range(12):  # rows that all move while f < 2: most of the frame changes
+            q.text(40, 40 + i * 56 + min(f, 2) % 3 * 8, "Row %d" % i, q.body, (242, 242, 242))
+        q.rect((255, 150, 30), (bar.x, bar.y, 20 + f * 4, bar.h))
+
+    draw(p, 0)
+    p.finish("auto")
+    draw(p, 1)
+    assert p.finish("auto") is True and not p.moving and look._raw is not None
+    draw(p, 2)
+    p.finish("auto")
+    p.rect(style.BG, bar)  # the app redraws only the bar, in its rect
+    p.rect((255, 150, 30), (bar.x, bar.y, 20 + 3 * 4, bar.h))
+    p.finish([bar])
+    assert diff(s, whole(look, 3, draw=draw))[1] == 0
+
+
+def test_exact_auto_on_plain_works():
+    """auto(exact=True) on a look without a grid compares columns as before (no moving-frame shortcut)."""
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"))
+    screen(p, 0)
+    assert p.auto(exact=True) is None
+    screen(p, 1)
+    assert p.auto(exact=True)
