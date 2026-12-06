@@ -24,9 +24,23 @@ Show: one 992 x 584 blit.
 
 Compose: the whole frame (plain look and the glass), the same as the plain look alone: the glass is one texture draw.
 
+## Without numpy, after the fix
+
+numpy hidden for the run (`sys.modules["numpy"] = None`), CPU path, a line with more runs than a step takes split
+over several steps:
+
+| Shell | numpy | Make ms | Whole: frames | CPU ms | p95 ms | One pack: frames | CPU ms | p95 ms | Both: frames | CPU ms | p95 ms | Show ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| clear | no | 481 | 3030 | 5700 | 3.4 | 373 | 983 | 3.1 | 755 | 1992 | 3.1 | 3.03 |
+| smoked-band | no | 457 | 2941 | 5499 | 3.6 | 355 | 907 | 3.0 | 716 | 1852 | 3.1 | 3.08 |
+
+One frame's share is back near the budget (3.4 to 3.6 ms for a whole bake, was 9.5 to 9.7; a pack 3.0 to 3.1, was
+4.4), for about 11% more CPU in all.
+
 ## Notes
 
 - With numpy the tuning costs nothing over the untuned shells (whole bake 370 to 430 ms, a pack 113 to 137 ms).
 - Without numpy the stipple bumps make several hundred runs a line, and a step was at least one line, so one
   frame's share reached 9.7 ms. Fixed after this run: a line with more runs than a step takes is done over several
-  steps (on a PC the worst row step went from 0.71 to 0.24 ms). The no-numpy rows above are from before the fix.
+  steps (on a PC the worst row step went from 0.71 to 0.24 ms). The first table's no-numpy rows are from before
+  the fix; the table above is after it.
