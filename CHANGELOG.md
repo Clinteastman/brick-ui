@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (December 2026)
 
+- Dot-matrix item cards: name, maker, chips, what it does, count and link are each a dot clear of the next. The
+  card used plain steps (14 and 21 px letters), and the dot letters (35 and 25 px) ran into each other (FM-1's
+  Discover screen).
 - The now-playing screen is gone from the gallery, the docs and `llms.txt`, with `examples/playing_screen.py`
   and its cookbook recipe: no app used it. `tools/bench.py` still draws it as the `playing` load, so old numbers
   still compare.

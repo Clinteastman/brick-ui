@@ -399,20 +399,25 @@ def item_card(p: Painter, item: Item, box: pygame.Rect, on: bool) -> None:
     x, y, w_all = pic.x, pic.bottom + 22, pic.w
     w = p.text(x, y, p.fit(item.name, w_all - 100, p.big), p.big, item.colour)
     p.text(x + w + 12, y + 8, p.fit(item.version, 90, p.small), p.small, DIM)
+    n = p.look.snap
+    by_y, chips_y, ty = y + 36, y + 62, y + 100
+    if n > 1:  # a dot between lines: dot-matrix letters are taller than these plain steps
+        small = p.letters(p.small).get_height()
+        by_y = y + p.letters(p.big).get_height() + n
+        chips_y = by_y + small + n
+        ty = chips_y + small + 3 * n  # a chip is a dot taller than its word above and below, then a dot gap
     star = "* " if item.starred else ""
     if item.by or star:
-        p.text(x, y + 36, p.fit(star + "by " + (item.by or "?"), w_all, p.small), p.small, AMBER if star else DIM)
-    draw_chips(p, x, y + 62, x + w_all, item.chips)
-    ty = y + 100
+        p.text(x, by_y, p.fit(star + "by " + (item.by or "?"), w_all, p.small), p.small, AMBER if star else DIM)
+    draw_chips(p, x, chips_y, x + w_all, item.chips)
     step = line_step(p, p.small, 24)
     for line in p.lines_cut(item.what, w_all, p.small, max(0, (box.bottom - 72 - ty) // step)):
         p.text(x, ty, line, p.small, INK if on else DIM)
         ty += step
     link_y, count_y = box.bottom - 34, box.bottom - 60
-    n = p.look.snap
-    if n > 1:  # a dot clear of the card's edge (dot-matrix letters are taller)
+    if n > 1:  # a dot clear of the card's edge, and a dot between count and link (dot-matrix letters are taller)
         link_y = min(link_y, box.bottom - 2 * n - p.letters(p.small).get_height())
-        count_y = min(count_y, link_y - 26)
+        count_y = min(count_y, link_y - p.letters(p.small).get_height() - n)
     if item.count:
         w = p.text(x, count_y, p.fit(item.count + " " + item.count_word, w_all, p.small), p.small, INK)
         if item.trend and w + 16 + p.width(item.trend, p.small) <= w_all:

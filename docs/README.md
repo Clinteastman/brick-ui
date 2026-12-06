@@ -1,6 +1,6 @@
 # brick-ui documentation
 
-These pages describe brick-ui 0.5.0. Start with the [main README](../README.md) for what it is and a quick start.
+These pages describe brick-ui 0.5.1. Start with the [main README](../README.md) for what it is and a quick start.
 
 ## Start here
 

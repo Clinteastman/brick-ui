@@ -269,6 +269,30 @@ def test_item_cards_page_the_whole_list_from_a_window(screen, monkeypatch):
     assert len(drawn) == 4 and drawn[1][1] and pages[-1] == "126 of 286"
 
 
+@pytest.mark.parametrize("look", ["plain", "dotmatrix"])
+def test_item_card_lines_never_touch(screen, monkeypatch, look):
+    """Name, maker, chips, what it does, count and link: each line a dot clear of the next (FM-1's Discover cards
+    ran together on the dot grid, whose letters are taller than the plain steps)."""
+    p = Painter(screen, looks.make(look))
+    boxes, real_text = [], p.text
+
+    def text(x, y, words, font=None, *a, **k):
+        w = real_text(x, y, words, font, *a, **k)
+        boxes.append(pygame.Rect(x, y, max(1, w), p.letters(font).get_height()))
+        return w
+
+    monkeypatch.setattr(p, "text", text)
+    item = parts.Item("Sloop", version="2.1", by="isodb9", chips=[Chip("new version", AMBER, True)],
+                      what="A live groovebox: tracks, layers, a step sequencer, song mode, punch-in effects and more "
+                           "than fits on a card.", link="github.com/isodb9/sloop", count="18,333", trend="+12")
+    parts.item_card(p, item, pygame.Rect(LEFT, 96, 440, 560), True)
+    gap = max(1, p.look.snap)
+    for i, a in enumerate(boxes):
+        for b in boxes[i + 1:]:
+            if a.left < b.right and b.left < a.right:  # one above the other
+                assert a.bottom + gap <= b.top or b.bottom + gap <= a.top, (a, b)
+
+
 def test_vfd_set_colour_keeps_the_glass_when_the_colour_is_the_same():
     look = looks.make("vfd")
     look.prepare((W, H))
