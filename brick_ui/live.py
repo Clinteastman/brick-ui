@@ -144,6 +144,13 @@ class LivePicture:
                 self.uploads += 1
         return self._tex
 
+    def drop_texture(self) -> None:
+        """Let go of the texture (Screen.close() calls this before the renderer goes); a later draw on the GPU
+        path makes it again."""
+        self._tex = None
+        self._renderer = None
+        self._gpu = True
+
 
 def uploads(pending, bounds: pygame.Rect) -> list[pygame.Rect]:
     """The rects to send to a texture for these changes: merged, and one box round them all when that leaves more
@@ -207,6 +214,9 @@ class Shown:
 
     def gpu(self, screen) -> None:
         t = self.picture.texture(screen.renderer)
+        kept = getattr(screen, "_live_textures", None)
+        if kept is not None:
+            kept.add(self.picture)  # so screen.close() frees it before the renderer
         v = max(0, min(255, round(255 * self.light)))
         t.blend_mode = 0  # opaque
         t.color = (v, v, v)

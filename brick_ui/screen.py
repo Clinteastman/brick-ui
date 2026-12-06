@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import time
+import weakref
 
 import pygame
 
@@ -49,6 +50,7 @@ class Screen:
         self.finish = None
         self._pictures: dict = {}
         self._live: list = []  # the live pictures shown last frame (live.Shown)
+        self._live_textures = weakref.WeakSet()  # LivePictures with a texture on this renderer (freed by close())
         self.real = None  # the display surface, software path at another size
         self.box = None  # where the frame goes on a screen of another size
         self.refresh = 0  # the screen's refresh rate in Hz on the GPU path (vsync), 0 when unknown
@@ -262,6 +264,10 @@ class Screen:
 
         self.finish = None
         self._pictures.clear()
+        for picture in list(self._live_textures):  # live pictures' textures too, shown or not any more
+            picture.drop_texture()
+        self._live_textures = weakref.WeakSet()
+        self._live = []
         self.frame = None
         self.renderer = None
         gc.collect()

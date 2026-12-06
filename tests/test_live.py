@@ -412,3 +412,17 @@ def test_new_look_on_a_partial_frame_gets_no_glow_from_the_picture():
     want.blit(s, at, at)
     d = np.abs(arr(s) - arr(want))
     assert d.max() <= 8, d.max()
+
+
+def test_screen_close_lets_go_of_live_textures():
+    s = Screen.open(mode="gpu", fullscreen=False)
+    try:
+        p = Painter(s.surface, looks.make("plain"))
+        p.fill()
+        lp = LivePicture(noisy(random.Random(30), (20, 20)))
+        lp.draw(p, pygame.Rect(0, 0, 40, 40))
+        s.compose(p)
+        assert lp._tex is not None
+    finally:
+        s.close()
+    assert lp._tex is None and lp._renderer is None and lp._gpu is True

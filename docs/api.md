@@ -503,6 +503,8 @@ screen.show(p, changed=ui_rects)                # its box need not be in changed
   texture, updated only in the changed rects (merged into at most `MAX_UPLOADS`), dimmed by its colour mod.
 - `place(box)`: `(scale, rect)`: where `draw()` puts it.
 - `texture(renderer)`: its texture on a renderer, brought up to date (`draw()` does this on the GPU path).
+  `drop_texture()`: let go of it (`Screen.close()` does this for every live picture shown on it, before the
+  renderer goes; a later draw makes it again).
 - `uploads`: how many texture uploads it has made (for checks and benches).
 - `picture`: the surface it shows.
 
