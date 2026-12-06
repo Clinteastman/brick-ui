@@ -91,7 +91,7 @@ class VfdFinish(Finish):
         for _ in range(5):
             sw, sh = max(1, sw // 2), max(1, sh // 2)
             self.steps.append(texture(renderer, (sw, sh), target=True))
-        glass = vfd.glass_surface(max(1, w // vfd.NEAR_SHRINK), max(1, h // vfd.NEAR_SHRINK), look.preset.glass)
+        glass = vfd.glass_surface(max(1, w // vfd.NEAR_SHRINK), max(1, h // vfd.NEAR_SHRINK), look.glass_colour())
         self.glass = from_surface(renderer, glass)
         self.glass.blend_mode = ADD
         self.wires = [pygame.Rect(0, y, w, 1) for y in range(vfd.WIRE_FIRST, h, vfd.WIRE_STEP)]
@@ -121,7 +121,7 @@ class VfdFinish(Finish):
         for rect in self.wires:
             r.fill_rect(rect)
         r.draw_blend_mode = ADD
-        r.draw_color = (v.WIRE_LIGHT,) * 3 + (255,)
+        r.draw_color = (self.look.wire_light(),) * 3 + (255,)
         for rect in self.wires:
             r.fill_rect(rect)
         r.draw_blend_mode = NONE
@@ -139,22 +139,18 @@ class DotFinish(Finish):
         self.glow = texture(renderer, (w // dm.PITCH // 2, h // dm.PITCH // 2), target=True)
         self.mask = from_surface(renderer, dm.mask_for(w, h), smooth=False)
         self.mask.blend_mode = MOD
+        self.gaps = from_surface(renderer, dm.mask_for(w, h, gap=True), smooth=False)
+        self.gaps.blend_mode = ADD
         self.back = from_surface(renderer, dm.backlight(w // dm.PITCH, h // dm.PITCH))
         self.back.blend_mode = MOD
 
     def draw(self, frame) -> None:
-        r, look = self.r, self.look
+        r, look, dm = self.r, self.look, self.dm
         _halve(r, frame, self.half)
         _halve(r, self.half, self.dots)
         _halve(r, self.dots, self.glow)
-        r.target = self.dots
-        g = round(255 * self.dm.GLOW)
-        self.glow.blend_mode = ADD
-        self.glow.color = (g, g, g)
-        self.glow.draw()
-        self.glow.color = (255, 255, 255)
         r.target = None
-        lit, unlit = look.preset.lit, look.preset.unlit
+        lit, unlit = dm.mid(look.preset.lit), dm.mid(look.preset.unlit)
         r.draw_blend_mode = NONE
         r.draw_color = tuple(unlit) + (255,)
         r.clear()
@@ -162,10 +158,19 @@ class DotFinish(Finish):
         self.dots.color = tuple(max(0, c - u) for c, u in zip(lit, unlit))
         self.dots.draw()
         self.dots.color = (255, 255, 255)
-        f = round(255 * look.bright())
-        self.back.color = (f, f, f)
+        self.glow.blend_mode = ADD  # after the colour, so the brightest dots go past lit
+        self.glow.color = tuple(round(c * dm.GLOW) for c in lit)
+        self.glow.draw()
+        self.glow.color = (255, 255, 255)
+        f = look.bright()
+        v = round(255 * f)
+        self.back.color = (v, v, v)
         self.back.draw()
         self.mask.draw()
+        gap = tuple(round(c * f) for c in look.preset.gap)
+        if any(gap):
+            self.gaps.color = gap
+            self.gaps.draw()
 
 
 FINISHES = {"plain": Finish, "vfd": VfdFinish, "dotmatrix": DotFinish}

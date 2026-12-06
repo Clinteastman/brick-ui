@@ -38,6 +38,11 @@ class Painter:
         """The letters at a pixel size: 2, 3 and 4 are kept; others are made."""
         return {SMALL: self.small, BODY: self.body, BIG: self.big}.get(size) or Letters(size)
 
+    def letters(self, font: Letters | int | None) -> Letters:
+        """The letters at a size (or as given), as this look draws them: on its dot grid, if it has one."""
+        font = self.font(font) if isinstance(font, int) else (font or self.body)
+        return font.on(self.look.snap) if isinstance(font, Letters) else font
+
     def c(self, colour) -> tuple:
         """The colour as the look shows it."""
         return self.look.colour(colour)
@@ -45,7 +50,7 @@ class Painter:
     # ---- text
     def render(self, text: str, font: Letters, colour) -> pygame.Surface:
         shown = self.c(colour)
-        key = (text, font.scale, shown)
+        key = (text, font.scale, getattr(font, "grid", 1), shown)
         surf = self._text.get(key)
         if surf is None:
             if len(self._text) > 2000:
@@ -58,7 +63,7 @@ class Painter:
         """Draws text with its top at y (or its middle, with middle=True). Returns its width."""
         if not text:
             return 0
-        font = self.font(font) if isinstance(font, int) else (font or self.body)
+        font = self.letters(font)
         surf = self.render(text, font, colour)
         if right:
             x -= surf.get_width()
@@ -73,12 +78,12 @@ class Painter:
         return surf.get_width()
 
     def width(self, text: str, font: Letters | int | None = None) -> int:
-        font = self.font(font) if isinstance(font, int) else (font or self.body)
+        font = self.letters(font)
         return font.size(text)[0]
 
     def fit(self, text: str, width: int, font: Letters | int | None = None) -> str:
         """Cut with "..." to fit, never squeezed."""
-        font = self.font(font) if isinstance(font, int) else (font or self.body)
+        font = self.letters(font)
         if font.size(text)[0] <= width:
             return text
         low, high = 0, len(text)
@@ -92,7 +97,7 @@ class Painter:
 
     def wrap(self, text: str, width: int, font: Letters | int | None = None) -> list[str]:
         """Lines no wider than width; a word too long for a line is broken."""
-        font = self.font(font) if isinstance(font, int) else (font or self.body)
+        font = self.letters(font)
         out = []
         for para in text.split("\n"):
             line = ""
@@ -142,7 +147,7 @@ class Painter:
         pygame.draw.polygon(self.s, self.c(colour), points, width)
 
     def ghost_polygon(self, points) -> None:
-        """An unlit segment: the look's ghost grey, not dimmed by the DIMMER."""
+        """An unlit segment in the look's ghost grey (the look dims it with the DIMMER)."""
         pygame.draw.polygon(self.s, self.look.ghost, points)
 
     def rule(self, y: int, x0: int = LEFT, x1: int = RIGHT) -> None:

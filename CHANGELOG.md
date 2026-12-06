@@ -8,6 +8,9 @@
   dot-matrix are 2 to 3 times faster (list screen 57 to 59 fps against 22 to 32), and cost about the same as plain.
 - **Warp, quad and shadow**: `p.warp(picture, rows)` draws a picture as a card turned in 3D, in strips;
   `p.quad()` and `p.shadow()` go with it. All sit on top of the look, on both paths (`brick_ui.ontop`).
+- **Long lists**: `parts.item_rows` and `parts.item_cards` take `first=` and `total=`, so an app can pass a
+  window of a long list; the notes and page count count the whole list.
+- VFD `set_colour()` rebuilds the glass only when the COLOUR changes.
 - **Bench**: `tools/bench.py --render gpu|software`, `tools/refresh.py` (the screen's own frame rate), and
   `tools/brick_bench.sh` to run both as a Port. Brick results are in `bench/`.
 

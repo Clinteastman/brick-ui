@@ -7,7 +7,7 @@ Apps never draw a look themselves: they draw the screen through the Painter, and
 |---|---|---|
 | ![plain](../gallery/plain/list.png) | `plain` | The house style as it is: white text on black, one amber accent. |
 | ![VFD](../gallery/vfd/list.png) | `vfd` | An 80s hi-fi vacuum fluorescent display: phosphor light through a hex mesh, a soft glow, grey unlit segments, faint grid wires. Big numbers become 7-segment counters with ghost 8s. |
-| ![dot-matrix](../gallery/dotmatrix/list.png) | `dotmatrix` | An early-2000s car-stereo LCD in deep blue: 256 x 192 rounded dots, a small glow, a backlight brighter in the middle. Text sits on the dot grid. |
+| ![dot-matrix](../gallery/dotmatrix/list.png) | `dotmatrix` | An early-2000s car-stereo LCD in deep blue: 256 x 192 rounded dots with dark gaps, a glow that makes bright dots pop, a backlight brighter in the middle. Text lights whole dots: sizes 4 and up keep their size, sizes 2 and 3 use a 3 x 5 dot alphabet (16 px a letter, 20 px tall, so size 2 text is wider and taller than in the other looks). |
 
 ```python
 from brick_ui import looks
@@ -36,7 +36,8 @@ Each look also has:
 - **A DIMMER** of 4 steps. See [dimmer.md](dimmer.md).
 - `digits`: how `pictures.big_number()` draws numbers: `"lines"` (thin strokes) or `"segments"` (the VFD's
   7-segment counter).
-- `snap`: text is placed on a grid this many pixels wide (4 for the dot-matrix, 1 for the others).
+- `snap`: text is placed on a grid this many pixels wide, and each letter pixel covers whole cells of it (4 for
+  the dot-matrix, 1 for the others). `p.width()` gives the width as drawn, so `fit` and `wrap` stay right.
 - `ghost`: the colour of unlit segments (`p.ghost_polygon()`).
 
 ## Only what the real display could do

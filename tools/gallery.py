@@ -201,10 +201,31 @@ def scene_dots(p: Painter) -> None:
     p.footer([("a", "Pause"), ("b", "Back")])
 
 
+def scene_readouts(p: Painter) -> None:
+    """Big numbers of 1 to 5 digits at three heights (a 7-segment counter in VFD), and text at sizes 2, 3, 4, 5
+    and 8 (on whole dots in dot-matrix)."""
+    p.header("Readouts")
+    y = TOP + 4
+    for height in (40, 64, 96):
+        x = LEFT
+        for n, number in enumerate(("7", "42", "142", "1142", "11420")):
+            if height == 96 and n < 2:
+                continue
+            x += pictures.big_number_width(p, number, height)
+            pictures.big_number(p, x, y, number, height, BLUE if n % 2 else INK, right=True)
+            x += 36
+        y += height + 12
+    y += 6
+    for size in (2, 3, 4, 5, 8):
+        p.text(LEFT, y, "Size %d 1:30 2:31 Song" % size, size, INK)
+        y += p.letters(size).get_height() + 8
+    p.footer([("a", "Open"), ("b", "Back")])
+
+
 SCENES = {"home": scene_home, "list": scene_list, "settings": scene_settings, "display": scene_display,
           "menu": scene_menu, "question": scene_question, "toast": scene_toast, "items": scene_items,
           "cards": scene_cards, "keyboard": scene_keyboard, "confirm": scene_confirm, "work": scene_work,
-          "pictures": scene_pictures, "dots": scene_dots}
+          "pictures": scene_pictures, "dots": scene_dots, "readouts": scene_readouts}
 SHEET_COLS = 4
 
 
