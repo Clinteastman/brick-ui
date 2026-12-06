@@ -302,7 +302,6 @@ Things to know:
 - Use it for mostly still screens. Finding what changed costs 3 to 5 ms a frame on the Brick, so a screen that
   scrolls every frame is cheaper drawn whole (see [speed and battery](speed-and-battery.md)). When the app knows
   a frame changed most of the screen (the chosen line moved), `p.finish()` that frame whole: no check is paid.
-- Plain on the CPU path has nothing to save, so `"auto"` there just finishes whole.
 
 ## Add a new look
 

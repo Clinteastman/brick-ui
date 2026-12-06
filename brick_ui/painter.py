@@ -333,11 +333,6 @@ class Painter:
 
     def _finish_auto(self) -> bool:
         s, look = self.s, self.look
-        if type(look).finish is _looks.Look.finish:
-            # plain: its finish does nothing, so the compare (3 to 5 ms on the Brick) could save only the flip of a
-            # frame where nothing at all changed, and costs more than it saves: finish the frame as without "auto"
-            self.finish(None)
-            return True
         rects = self.auto()
         self._left_as_drawn = rects is False
         if rects is False:

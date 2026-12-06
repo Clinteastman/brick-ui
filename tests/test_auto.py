@@ -64,13 +64,13 @@ def test_auto_equals_a_whole_finish(name, dimmer):
         shown = p.finish("auto")
         # frames 4 and 5 are the same as 3; after a frame that changed most of the frame, the first still frame is
         # shown once more (finished whole, keeping layers again)
-        assert shown is (name == "plain" or f not in (4, 5) or (f == 4 and moving)), f  # plain: always whole
+        assert shown is (f not in (4, 5) or (f == 4 and moving)), f
         moving = p.moving
         if shown and not moving:
             assert diff(s, whole(look, f, pic))[1] == 0, f  # pixel for pixel
 
 
-@pytest.mark.parametrize("name", ("vfd", "dotmatrix"))
+@pytest.mark.parametrize("name", NAMES)
 def test_a_still_frame_is_not_finished(name):
     s = pygame.Surface((W, H))
     p = Painter(s, looks.make(name))
@@ -86,18 +86,6 @@ def test_a_still_frame_is_not_finished(name):
     screen(p, 4)
     p.changed_on_top()  # a picture on top redrawn in place
     assert p.finish("auto") is True
-
-
-def test_plain_on_the_cpu_finishes_whole_without_a_compare(monkeypatch):
-    """Plain on the CPU path: its finish does nothing, so "auto" finishes the frame as without it (no checksums,
-    which would cost more than the flip they could save) and every frame is shown."""
-    s = pygame.Surface((W, H))
-    p = Painter(s, looks.make("plain"))
-    monkeypatch.setattr(areas, "sums", lambda *_a: pytest.fail("compared"))
-    for f in (0, 3, 4, 4):
-        screen(p, f)
-        assert p.finish("auto") is True
-        assert diff(s, whole(p.look, f))[1] == 0
 
 
 def test_a_picture_that_moves_is_shown():

@@ -10,13 +10,11 @@
   next frame that changes little is finished whole once more (to build the layers again), then partial or skipped.
   Moving frames keep the normal VFD glow lag (redone every third frame), as without `"auto"`; still and partly
   changed frames stay pixel for pixel the same as a whole finish. `p.moving` says the last frame was one.
+  On the Brick, a list moving every frame: VFD 34.8 ms (0.4.3: 82.6, whole 28.8), dot-matrix 47.2 (70.4, whole 39.2).
 - **A whole `finish()` after `"auto"` frames** (an app that finishes whole when most of the screen moves and with
   `"auto"` otherwise, like FM-1) no longer stays in partial mode: unless the Painter was made with `partial=True`,
   the look drops its kept layers first, so the whole finish costs what it costs without `"auto"` (in 0.4.3 about
   1.5 times that for VFD). The VFD glow is redone on that frame.
-- **Plain on the CPU path**: `"auto"` finishes the frame whole, as without it, and returns `True`. Plain's finish
-  does nothing, so the compare (3 to 5 ms on the Brick) could only save the flip of a frame where nothing at all
-  changed, and cost more than it saved. The GPU path still compares (a still frame skips the upload and present).
 - With `partial=True`, an `"auto"` frame that changes most of the frame still keeps the layers, so a
   `finish(changed)` after it stays exact.
 - Looks: `rest()` drops the layers kept for partial finishes.
