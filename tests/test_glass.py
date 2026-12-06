@@ -332,3 +332,38 @@ def test_frost_haze_comes_after_the_haze(haze_colour):
     out = glass.Glass(flat, bend=0, thickness=full, haze=0.5, haze_colour=haze_colour, frost=full, frost_blur=0,
                       frost_haze=1.0, frost_colour=(100, 100, 100)).bent(behind)
     assert all(abs(v - 100) <= 3 for v in out.get_at((120, 80))[:3])
+
+
+def busy_shift():
+    """A shift map with a run every pixel or two (fine stipple): far more runs a line than a step takes."""
+    shift = pygame.Surface(SIZE)
+    shift.fill((128, 128, 128))
+    for x in range(0, SIZE[0], 2):
+        shift.fill((131, 128, 128), (x, 0, 1, SIZE[1]))
+    for y in range(0, SIZE[1], 4):
+        shift.fill((131, 131, 128), (0, y, SIZE[0], 2))
+    return shift
+
+
+def test_a_line_with_many_runs_is_split_over_steps():
+    g = glass.Glass(shift=busy_shift(), numpy=False)
+    b = g.bake(stripes())
+    steps = list(b._steps(g.row_runs, 0, SIZE[1], SIZE[0]))
+    assert len(g.row_runs[2]) // 3 > glass.RUNS_A_STEP  # the case: one line (between the bands) is more than a step
+    assert all((i1 - i0) // 3 <= glass.RUNS_A_STEP for _, _, i0, i1 in steps if i1 is not None)
+    assert {(a, b_) for a, b_, _, _ in steps} >= {(2, 3)}  # line 2 is done over several steps, alone
+    assert sum(1 for a, _, _, _ in steps if a == 2) > 1
+
+
+def test_many_runs_bake_the_same_plain_numpy_and_by_parts():
+    pytest.importorskip("numpy")
+    behind = stripes()
+    plain = glass.Glass(shift=busy_shift(), numpy=False, blur=2, ghost=0.2)
+    want = glass.Glass(shift=busy_shift(), numpy=True, blur=2, ghost=0.2).bent(behind)
+    assert same(plain.bent(behind), want)
+    b = plain.bake(behind)
+    b.finish()
+    behind.fill((0, 255, 0), (50, 40, 30, 30))
+    b.dirty((50, 40, 30, 30))
+    b.finish()
+    assert same(b.surface, plain.bent(behind))

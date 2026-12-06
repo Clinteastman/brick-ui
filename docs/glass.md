@@ -171,6 +171,14 @@ A pack grows by 2 px every 2 to 4 s, so with numpy the glass is busy for under 2
 only the ring a pack grew by (many small rects) was tried and cost more: each rect grows by the bend and the blur's
 margin, so they overlap.
 
+### Tuned
+
+The same shells tuned against a real clear shell (see "Thick parts bend more" and "Frost and sheen"), measured on
+the Brick ([bench/](../bench/KNULLI-glass-tuned-2026-12-06.md)). With numpy the tuning costs nothing extra: making the Glass 0.44 to 0.53 s, a whole bake 364 to 380 ms of CPU over about 150 frames,
+one pack 129 to 134 ms over about 53 frames, one frame's share 2.8 to 3.3 ms. On the GPU path showing it costs
+nothing over the look (one texture draw). Without numpy the stipple makes several hundred runs a line, so a line
+with more runs than a step takes is baked over several steps, keeping each step near a millisecond.
+
 ## On the GPU path
 
 With `Screen` on the GPU path, `p.glass()` draws the baked view as one texture, and a re-bake updates only the

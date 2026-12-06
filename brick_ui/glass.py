@@ -509,14 +509,15 @@ class Bake:
         reach = g.reach
         w_ = r.inflate(2 * g.margin, 2 * g.margin).clip(full)  # the bent view needed for r's effects
         rows = pygame.Rect(w_.x, w_.y - reach, w_.w, w_.h + 2 * reach).clip(full)
-        for y0, y1 in self._steps(g.row_runs, rows.top, rows.bottom, w_.w):
+        for y0, y1, i0, i1 in self._steps(g.row_runs, rows.top, rows.bottom, w_.w):
             yield "rows"
-            need = pygame.Rect(w_.left - reach, y0, w_.w + 2 * reach, y1 - y0).clip(full)  # what these rows read
-            self.src.blit(self.behind, need, need)
-            self._rows(y0, y1, w_.left, w_.right)
-        for x0, x1 in self._steps(g.col_runs, w_.left, w_.right, w_.h):
+            if i0 == 0:
+                need = pygame.Rect(w_.left - reach, y0, w_.w + 2 * reach, y1 - y0).clip(full)  # what they read
+                self.src.blit(self.behind, need, need)
+            self._rows(y0, y1, w_.left, w_.right, i0, i1)
+        for x0, x1, i0, i1 in self._steps(g.col_runs, w_.left, w_.right, w_.h):
             yield "cols"
-            self._cols(x0, x1, w_.top, w_.bottom)
+            self._cols(x0, x1, w_.top, w_.bottom, i0, i1)
         tw, th = g.tile
         for y0 in range(r.top // th * th, r.bottom, th):
             for x0 in range(r.left // tw * tw, r.right, tw):
@@ -531,50 +532,61 @@ class Bake:
         self.done += 1
 
     def _steps(self, runs, start: int, end: int, length: int):
-        """Lines start..end in steps of about the same work: by runs (blits), or by pixels with numpy."""
+        """Lines start..end in steps of about the same work: by runs (blits), or by pixels with numpy. Each step is
+        (first line, past the last, i0, i1): a line with more than RUNS_A_STEP runs is done in parts of that many,
+        runs[i0:i1] of it (i0 0: its first part), so no step is more than about RUNS_A_STEP blits."""
         if runs is None:
             n = max(1, NP_PIXELS // max(1, length))
             for a in range(start, end, n):
-                yield a, min(end, a + n)
+                yield a, min(end, a + n), 0, None
             return
         a = start
         while a < end:
+            many = len(runs[a]) // 3
+            if many > RUNS_A_STEP:
+                for i in range(0, many, RUNS_A_STEP):
+                    yield a, a + 1, 3 * i, 3 * min(many, i + RUNS_A_STEP)
+                a += 1
+                continue
             b, work = a, 0
-            while b < end and (b == a or work + len(runs[b]) // 3 + LINE_COST <= RUNS_A_STEP):
+            while b < end and (b == a or (len(runs[b]) // 3 <= RUNS_A_STEP
+                                         and work + len(runs[b]) // 3 + LINE_COST <= RUNS_A_STEP)):
                 work += len(runs[b]) // 3 + LINE_COST
                 b += 1
-            yield a, b
+            yield a, b, 0, None
             a = b
 
-    def _rows(self, y0, y1, x0, x1) -> None:
-        """tmp = src shifted along each row, rows y0..y1, columns x0..x1."""
-        area = pygame.Rect(x0, y0, x1 - x0, y1 - y0)
-        self.tmp.blit(self.src, area, area)
+    def _rows(self, y0, y1, x0, x1, i0=0, i1=None) -> None:
+        """tmp = src shifted along each row, rows y0..y1, columns x0..x1 (of one row: only runs[i0:i1])."""
         g = self.glass
+        if i0 == 0:
+            area = pygame.Rect(x0, y0, x1 - x0, y1 - y0)
+            self.tmp.blit(self.src, area, area)
         if g.use_numpy:
             self._rows_np(y0, y1, x0, x1)
             return
         tmp, src = self.tmp, self.src
         for y in range(y0, y1):
             runs = g.row_runs[y]
-            for i in range(0, len(runs), 3):
+            for i in range(i0, len(runs) if i1 is None else i1, 3):
                 a, b, d = runs[i], runs[i + 1], runs[i + 2]
                 a, b = max(a, x0), min(b, x1)
                 if b > a:
                     tmp.blit(src, (a, y), (a + d, y, b - a, 1))
 
-    def _cols(self, x0, x1, y0, y1) -> None:
-        """stage = tmp shifted along each column, columns x0..x1, rows y0..y1."""
-        area = pygame.Rect(x0, y0, x1 - x0, y1 - y0)
-        self.stage.blit(self.tmp, area, area)
+    def _cols(self, x0, x1, y0, y1, i0=0, i1=None) -> None:
+        """stage = tmp shifted along each column, columns x0..x1, rows y0..y1 (of one column: only runs[i0:i1])."""
         g = self.glass
+        if i0 == 0:
+            area = pygame.Rect(x0, y0, x1 - x0, y1 - y0)
+            self.stage.blit(self.tmp, area, area)
         if g.use_numpy:
             self._cols_np(x0, x1, y0, y1)
             return
         stage, tmp = self.stage, self.tmp
         for x in range(x0, x1):
             runs = g.col_runs[x]
-            for i in range(0, len(runs), 3):
+            for i in range(i0, len(runs) if i1 is None else i1, 3):
                 a, b, d = runs[i], runs[i + 1], runs[i + 2]
                 a, b = max(a, y0), min(b, y1)
                 if b > a:
