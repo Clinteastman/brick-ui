@@ -1,127 +1,144 @@
 # brick-ui
 
-One shared pygame UI for apps on the TrimUI Brick (KNULLI, 1024 x 768, Python 3.12,
-pygame 2.5.2). The apps use it so they look and behave the same and reuse each other's parts.
+A small pygame UI library for apps on the **TrimUI Brick** handheld running **KNULLI**.
 
-It gives every app the same parts, the same buttons and the same switchable display looks.
+It gives every app the same screen parts (lists, settings rows, menus, questions, toasts, cards, a keyboard), the
+same buttons, and the same switchable display **looks**: plain, an 80s hi-fi **VFD**, and a blue **dot-matrix**
+car-stereo LCD. The user picks the look, its **COLOUR** and a 4-step **DIMMER** once, and every brick-ui app shows
+it. Apps draw their screens once; the look does the rest.
 
-## What is in it
+| Plain | VFD | Dot-matrix |
+|---|---|---|
+| ![The home screen in the plain look](gallery/plain/home.png) | ![The home screen in the VFD look](gallery/vfd/home.png) | ![The home screen in the dot-matrix look](gallery/dotmatrix/home.png) |
+| ![A screen drawn in dots, plain](gallery/plain/dots.png) | ![A screen drawn in dots, VFD](gallery/vfd/dots.png) | ![A screen drawn in dots, dot-matrix](gallery/dotmatrix/dots.png) |
 
-| Module | What |
+Every COLOUR at every DIMMER step: [plain](gallery/plain/colours.png), [VFD](gallery/vfd/colours.png),
+[dot-matrix](gallery/dotmatrix/colours.png). Every screen part in every look is in [`gallery/`](gallery/).
+
+## Hardware
+
+| | |
 |---|---|
-| `brick_ui/style.py` | The palette and spacing sheet: colours, margins, rule and row heights, frame rates. |
-| `brick_ui/pixelfont.py`, `fonts.py` | The 5 x 7 pixel letters (sizes 2, 3, 4) and DejaVuSans for other scripts. |
-| `brick_ui/painter.py` | `Painter`: text that fits or wraps, rules, boxes, title, step trail, button hints. |
-| `brick_ui/parts.py` | Lists, settings rows, menu, question, toast, chips, item rows and cards, the first screen (`home`), hold bar, work bar, cell map. |
-| `brick_ui/pictures.py` | Line pictures (`pictogram`, add your own with `@picture`), thin-line numbers, 7-segment counters, dial, reel, gauge, bar meter. |
-| `brick_ui/keyboard.py` | The on-screen keyboard (state and drawing). |
-| `brick_ui/hold.py` | Hold A to confirm. |
-| `brick_ui/inputs.py` | The Brick's buttons (and a PC keyboard) as names, down and up, with repeat, Start + Select to quit, logo taps. |
-| `brick_ui/looks/` | Display looks: `plain`, `vfd`, `dotmatrix`. Each has COLOUR presets and a DIMMER. |
-| `brick_ui/settings.py` | LOOK, COLOUR and DIMMER saved in one file shared by all apps, and the settings rows for them. |
-| `brick_ui/dots.py` | Shapes made of dots (lines, rings, rounded boxes, outlines, grid fill, pixel art) and pictures as dots. |
-| `brick_ui/pacer.py` | Draw only when something changed, cap the frame rate, sleep when still. |
+| Built for | TrimUI Brick (aarch64), KNULLI Linux |
+| Python | 3.12 |
+| pygame | 2.5.2 (the tests use the same version) |
+| Screen | 1024 x 768 at 60 Hz. brick-ui 0.2.0 draws at this size only. |
+| Controllers | "TRIMUI Brick Pro Controller" and "TRIMUI Brick Controller" (both button numberings) |
 
-## Using it
+**Tested:** the TrimUI Brick only. **Expected to work, not tested:** other Linux handhelds with Python 3 and
+pygame 2.5 and a 1024 x 768 screen. **For development:** Windows, macOS and Linux desktops, with the keyboard
+standing in for the buttons (see [docs/inputs.md](docs/inputs.md)). The tests run headless on a desktop.
 
+## Quick start
+
+Install pygame, then run the smallest app:
+
+```
+python -m pip install pygame==2.5.2
+python examples/hello.py
+```
+
+This is the heart of [`examples/hello.py`](examples/hello.py): a list you move through, in whatever look the user
+chose.
+
+<!-- from examples/hello.py -->
 ```python
-from brick_ui import Painter, inputs, looks, parts, settings
-from brick_ui.pacer import Pacer
-
-display = settings.Settings("myapp")     # the shared LOOK, COLOUR and DIMMER
-look = display.look()
-p = Painter(screen, look)                 # every colour goes through the look
-keys = inputs.Inputs()                    # repeats: the d-pad, L2, R2 (pass repeats= to change)
-pacer = Pacer(look)
-
-while running:
-    for event in pacer.events(moving=playing):   # sleeps when nothing moves
-        ...                                       # if the screen changes: pacer.wake()
-    if pacer.due(moving=playing):
-        p.header("Saved", right="9 firmwares")
-        parts.list_rows(p, rows, sel)
-        p.footer([("a", "Open"), ("b", "Back")])
-        p.finish()                        # the look over the frame, colour pictures on top
-        pygame.display.flip()
+    pygame.init()
+    screen = pygame.display.set_mode((W, H))
+    look = settings.Settings("hello").look()  # the LOOK, COLOUR and DIMMER all apps share
+    p = Painter(screen, look)  # every colour goes through the look
+    keys = inputs.Inputs()
+    keys.open()
+    pacer = Pacer(look)  # draws only when something changed
+    rows = [Row("Apples", "Red and green"), Row("Pears"), Row("Plums", "Sweet and dark")]
+    sel, turns, running = 0, 0, True
+    while running:
+        now = time.monotonic()
+        pairs = [pair for event in pacer.events() for pair in keys.feed(event, now)] + keys.repeats(now)
+        for button in inputs.presses(pairs):
+            if button in ("quit", "b"):
+                running = False
+            elif button in ("up", "down"):
+                sel = (sel + (1 if button == "down" else -1)) % len(rows)
+                pacer.wake()
+        if pacer.due():
+            p.header("Hello")
+            parts.list_rows(p, rows, sel)
+            p.footer([("dpad", "Move"), ("b", "Quit")])
+            p.finish()  # the look over the frame; always last
+            pygame.display.flip()
 ```
 
-The settings screen: `parts.settings(p, settings.rows(display), cursor)`, and on left, right or A
-`if settings.press(display, cursor, button): look = display.apply(look); p.look = look; pacer.set_look(look)`.
-`apply` keeps the same look object when only DIMMER or COLOUR changed, so nothing is made again.
+Three rules make it work in every look:
 
-Draw through the Painter (`p.text`, `p.rect`, `p.line`, `p.circle`, `p.polygon`), not `pygame.draw`, so the
-colours follow the look.
+1. Draw through the `Painter` (`p.text`, `p.rect`, `p.line`, ...), never `pygame.draw` on the screen.
+2. End every frame with `p.finish()`, then `pygame.display.flip()`.
+3. Let the `Pacer` decide when to draw, so a still screen costs nothing.
 
-## Looks, COLOUR and DIMMER
+More examples, each runnable on a desktop or the Brick:
 
-- **plain**: the house style as it is. COLOUR swaps the accent: amber, blue, green, red.
-- **vfd**: the 80s hi-fi vacuum fluorescent display agreed on 6 Dec 2026 (hex mesh, phosphor, glow, grey unlit
-  segments, grid wires). Big numbers become 7-segment counters with ghost 8s. COLOUR: blue-green (agreed),
-  green, amber, white, each with its own accent.
-- **dotmatrix**: the deep-blue dot-matrix car-stereo LCD (Dec 2026):
-  256 x 192 rounded dots, lit (170,240,255), unlit (6,24,74), a small glow, a backlight brighter in the middle.
-  Text sits on the dot grid. COLOUR: blue (agreed), green, amber, red.
+| Example | Shows |
+|---|---|
+| [`examples/hello.py`](examples/hello.py) | The smallest app. |
+| [`examples/list_app.py`](examples/list_app.py) | A long list with paging, a detail screen, a question, a toast. |
+| [`examples/settings_screen.py`](examples/settings_screen.py) | The shared LOOK, COLOUR and DIMMER rows, plus a setting of the app's own. |
+| [`examples/playing_screen.py`](examples/playing_screen.py) | A cassette in dots, turning reels, a counter, a colour picture on top, frame pacing. |
+| [`examples/custom_look.py`](examples/custom_look.py) | A new look, tried out from an app. |
 
-A look only does what its real display could do. So a full-colour picture is never forced
-through a look: `p.picture(img, box)` keeps it in its true colours, on top of the look (the tape deck's real tape
-under VFD). `p.picture(img, box, in_look=True)` draws it as part of the display instead. `p.keep(rect)` keeps a
-part already drawn out of the look. Pictures in the display's own dots: `dots.picture()`.
+Every example runs headless for a few frames when `BRICK_UI_FRAMES` is set, and the tests run them all.
 
-DIMMER has 4 steps, like the button on an old hi-fi. Step 4 is the agreed level; lower steps dim the light but keep
-the texture. `looks.next_dimmer(n)` goes round 1 to 4. No text, dim text or accent ever drops below 3:1 contrast
-with the background in any look, COLOUR or step: lower steps dim until they reach that floor and stop there.
-`gallery/contrast.md` lists every one, and the tests fail if any is below.
+## Install
 
-To add a look: a `Look` subclass in its own module (name, `PRESETS`, `map_colour()`, `finish()`), added to
-`looks.LOOKS`. App screens do not change.
-
-Speed and battery: colours are mapped once and kept. The VFD's mesh, glass and wires are made once at start. Per frame it is
-only blits, fills and smoothscales, no pixel-by-pixel work. `tools/bench.py` measures it (run it on the Brick;
-`--headless` when an app has the screen).
-
-Measured on the Brick, 6 Dec 2026, headless, the first screen with its moving picture, while another app was
-running (load about 3): plain 12.5 ms a frame (80 fps); VFD 12.8 ms to draw plus 24 ms to finish (about 27 fps;
-the finish was 48 ms before the glow was made cheaper). The VFD glow is worked out every third frame, or at once
-after `look.changed()` (call it when the screen or the chosen item changes). Making the VFD mesh at start takes
-0.4 s. Not yet measured full screen with the display flip, as an app had the screen.
-
-`tools/bench.py` gives the median and p95 frame time per look x DIMMER for a still list, the moving home screen and
-a playing screen; `--power` gives battery draw, CPU load and clock per look while idle, scrolling and animating.
-`--save` keeps the results in `bench/`. The `Pacer` keeps the cost down: no frame at all when nothing changes.
-
-## Pinned copies in each app
-
-brick-ui is the only place shared UI work happens. An app that needs a part, a fix or a
-speed-up asks for it here; brick-ui cuts a version and tells the apps to sync. Apps never edit their copy.
-
-Each app keeps its own copy of `brick_ui`, so it runs alone as a Port and updating one app never changes another.
+brick-ui is not on PyPI. Each app keeps its own pinned copy of the `brick_ui` folder (see below), so the only
+thing to install is pygame. Pillow is optional: only needed if your app passes PIL images to brick-ui.
 
 ```
-python tools/sync.py ../my-app                        # copy into my-app/brick_ui
-python tools/sync.py ../my-app --into vendor/brick_ui
-python tools/sync.py ../my-app --into vendor/brick_ui --check
+git clone https://github.com/Clinteastman/brick-ui
+cd brick-ui
+python -m pip install pygame==2.5.2
 ```
 
-The copy gets a `VENDORED.json`: version, brick-ui commit, date and a sha256 of each file. A copy that was edited
-is not overwritten (make the change here instead), unless you pass `--force`.
+## Put a pinned copy in your app
 
-## Gallery
+Each app carries its own copy of `brick_ui`, so it runs alone on the Brick and updating one app never changes
+another. `tools/sync.py` writes the copy and a `VENDORED.json` beside it (version, brick-ui commit, date, and a
+sha256 of every file).
 
 ```
-python tools/gallery.py            # exits 1 if any look x COLOUR x DIMMER is below the contrast bar
+python tools/sync.py ../my-app                                  # copy into my-app/brick_ui
+python tools/sync.py ../my-app --into vendor/brick_ui           # or somewhere else inside the app
+python tools/sync.py ../my-app --into vendor/brick_ui --check   # exit 1 if the copy was edited
 ```
 
-Drawn headless into `gallery/`: every scene full size per look (agreed COLOUR, top step), a contact sheet of
-every scene at each DIMMER step (`dimmer-<n>.png`), every COLOUR at every step (`colours.png`), and the contrast
-report (`contrast.md`).
+**Never edit the copy in your app.** Make the change in brick-ui, then sync again. A copy with local edits is not
+overwritten unless you pass `--force`. See [docs/vendoring.md](docs/vendoring.md).
 
-## Tests
+## Documentation
+
+- [docs/README.md](docs/README.md): the map of every page.
+- Features: [looks](docs/looks.md), [COLOUR](docs/colour.md), [DIMMER](docs/dimmer.md),
+  [the settings file](docs/settings.md), [the Painter](docs/painter.md), [parts](docs/parts.md),
+  [buttons](docs/inputs.md), [dots](docs/dots.md), [pictures](docs/pictures.md),
+  [frame pacing](docs/pacer.md), [speed and battery](docs/speed-and-battery.md).
+- [docs/api.md](docs/api.md): every public function and class.
+- [docs/cookbook.md](docs/cookbook.md): a list screen, a settings screen, a playing screen, a new look, a new
+  COLOUR.
+- [docs/design-rules.md](docs/design-rules.md): the rules every look and screen keeps.
+- [docs/llm-guide.md](docs/llm-guide.md) and [llms.txt](llms.txt): one read for a language model writing a
+  brick-ui app.
+
+## Tests and the gallery
 
 ```
 python -m venv .venv
-.venv/Scripts/python -m pip install pygame==2.5.2 pytest pillow numpy
+.venv/Scripts/python -m pip install pygame==2.5.2 pytest pillow numpy     # .venv/bin/python on Linux and macOS
 .venv/Scripts/python -m pytest
+.venv/Scripts/python tools/gallery.py      # redraws gallery/; exits 1 if any text is below the contrast bar
 ```
 
-Headless (`SDL_VIDEODRIVER=dummy`). Pillow and numpy are only for the tests; the package needs only pygame
-(Pillow only if an app passes PIL pictures).
+Everything runs headless (`SDL_VIDEODRIVER=dummy`). See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). [NOTICE](NOTICE) lists what is used but not included (pygame, the DejaVu fonts if the
+system has them, Pillow). Changes are in [CHANGELOG.md](CHANGELOG.md).
