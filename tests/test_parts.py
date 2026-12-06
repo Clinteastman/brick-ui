@@ -303,3 +303,17 @@ def test_row_placeholder_lines_do_not_overlap(name):
     parts.thumb(p, parts.Item(name="SAMPLE SYNTH"), pygame.Rect(40, 100, parts.THUMB_W, parts.THUMB_H))
     for (y0, h0), (y1, _h1) in zip(seen, seen[1:]):
         assert y1 >= y0 + h0 + 4  # a gap between the lines, not just touching
+
+
+@pytest.mark.parametrize("look", ["plain", "vfd", "dotmatrix"])
+def test_keyboard_long_input_fits_the_screen(look):
+    """A long input shows "..." and its end, cursor included, inside the screen in every look (dot letters are
+    wider)."""
+    from brick_ui.keyboard import draw_keyboard
+
+    p = Painter(pygame.Surface((W, H)), looks.make(look))
+    p.fill()
+    p.trace = []
+    draw_keyboard(p, KeyboardState("x" * 40, max_text=60))
+    (rect, text), = [(r, t) for kind, r, *rest in p.trace if kind == "text" for t in rest if t.endswith("x_")]
+    assert text.startswith("...") and text.endswith("x_") and rect.right <= RIGHT, (text, rect)

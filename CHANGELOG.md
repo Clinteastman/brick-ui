@@ -33,8 +33,11 @@
   or grow a dot round the word (filled, whose letters were cut before), notes move a dot clear of the hints' rule,
   and a card's foot a dot clear of its edge. Lines of small text in cards, open item rows and the keyboard's
   results are a dot apart on a dot grid (`parts.line_step`); they touched before.
-- **Settings on a dot grid**: the chosen bar holds the help line too (inverse, a dot round both), and the rows
-  make room for it, so the bar never reaches the next row (with eight settings it turned the next one inverse too).
+- **Settings on a dot grid**: rows are laid out from the dot letters' real heights, a dot between name and help;
+  the chosen bar holds the help line too (inverse, a dot round both) and never reaches the next row (with eight
+  settings it turned the next one inverse too). When every help line cannot fit (6 px dots, eight rows), only the
+  chosen row shows its help.
+- The keyboard's long input keeps as much of its end as fits (dot letters are wider; the cursor was cut off).
 - **Text draws faster in every look**: the Painter keeps pixel letters colour-keyed and run-length coded instead of
   with per-pixel alpha (the same pixels; a line of big letters blits about 7 times faster on a PC). On the Brick
   the bigger dot-matrix letters had made drawing a frame about 3 ms dearer.

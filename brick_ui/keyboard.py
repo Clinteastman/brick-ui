@@ -96,7 +96,13 @@ def draw_keyboard(p: Painter, kb: KeyboardState, preview: list[str] | None = Non
     Draw the header first."""
     p.text(LEFT, TOP + 10, ">", p.big, AMBER)
     text = kb.text
-    shown = text if p.width(text + "_", p.big) < RIGHT - LEFT - 40 else "..." + text[-28:]
+    room = RIGHT - LEFT - 40
+    shown = text
+    if p.width(text + "_", p.big) >= room:
+        keep = 28  # the end of the text; fewer when the letters are wider (a dot grid)
+        while keep > 1 and p.width("..." + text[-keep:] + "_", p.big) >= room:
+            keep -= 1
+        shown = "..." + text[-keep:]
     p.text(LEFT + 40, TOP + 10, shown + "_", p.big, INK)
     p.rule(TOP + 56)
     x0 = (W - (10 * KEY_W + 9 * KEY_GAP)) // 2

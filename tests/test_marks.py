@@ -131,25 +131,33 @@ def test_the_chosen_rows_right_hand_tag_stays_on_the_bar(mark):
     assert any(tag.colliderect(r) for r, _dark in p._marks)  # inside the mark: it gets the mark's text
 
 
-@pytest.mark.parametrize("cursor", range(8))
-def test_dense_settings_mark_only_the_chosen_row(cursor):
-    """Eight settings (the tightest step) on a dot grid: the inverse bar, grown round the chosen row's help, must not
-    reach the next row's text (it would turn inverse too) or touch the row above."""
+@pytest.mark.parametrize("pitch", dm.PITCHES)
+@pytest.mark.parametrize("count", (5, 6, 7, 8))
+def test_settings_on_a_dot_grid_mark_only_the_chosen_row(pitch, count):
+    """Settings at every pitch and up to eight rows (the tightest step): the inverse bar, grown round the chosen
+    row's help, never reaches the rows next to it (they would turn inverse too), no two texts touch, and all of it
+    stays above the hints."""
     from brick_ui import parts
+    from brick_ui.style import BOTTOM
 
-    s = pygame.Surface((W, H))
-    p = Painter(s, looks.make("dotmatrix"))
-    p.fill()
-    p.trace = []
-    rows = [("Name %d" % i, "On", "What setting %d does." % i) for i in range(8)]
-    parts.settings(p, rows, cursor)
-    (bar, dark), = p._marks
-    assert dark
-    texts = [(r, t) for kind, r, *rest in p.trace if kind == "text" for t in rest]
-    mine = {">", rows[cursor][0], rows[cursor][1], rows[cursor][2]}
-    for rect, text in texts:
-        if text not in mine:
-            assert not bar.inflate(0, 2 * p.look.snap).colliderect(rect), (text, rect, bar)
+    rows = [("Name %d" % i, "On", "What setting %d does." % i) for i in range(count)]
+    for cursor in range(count):
+        s = pygame.Surface((W, H))
+        p = Painter(s, dm.DotMatrix(pitch=pitch))
+        p.fill()
+        p.trace = []
+        parts.settings(p, rows, cursor)
+        (bar, dark), = p._marks
+        assert dark
+        texts = [(r, t) for kind, r, *rest in p.trace if kind == "text" for t in rest]
+        mine = {">", rows[cursor][0], rows[cursor][1], rows[cursor][2]}
+        for rect, text in texts:
+            assert rect.bottom <= BOTTOM, (text, rect)
+            if text not in mine:
+                assert not bar.inflate(0, 2 * pitch).colliderect(rect), (cursor, text, rect, bar)
+        for i, (a, ta) in enumerate(texts):
+            for b, tb in texts[i + 1:]:
+                assert not a.inflate(0, 2 * pitch).colliderect(b) or a.y == b.y, (cursor, ta, a, tb, b)
 
 
 def test_gpu_frames_clear_the_chosen_marks():

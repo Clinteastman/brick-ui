@@ -139,22 +139,30 @@ def settings(p: Painter, rows, cursor: int, top: int = TOP) -> None:
     what it does)."""
     step = setting_step(len(rows))
     n = p.look.snap
+    helps = True  # every row shows its help line
+    if n > 1:  # on a dot grid: from the letters' real heights, a dot between name and help and round the chosen bar
+        big, small = p.letters(p.big).get_height(), p.letters(p.small).get_height()
+        full = -(-(big + small + 3 * n) // n) * n
+        if len(rows) * full <= BOTTOM - top:
+            step = max(step, full)
+        else:  # no room for every help line (bigger dots): only the chosen row shows its help
+            step, helps = big + 2 * n, False
     for i, (name, value, what) in enumerate(rows):
         on = i == cursor
         y = top + i * step
-        if n > 1 and i >= cursor:  # on a dot grid the chosen bar holds the help line too: room for it and a dot
-            y += (2 if on else 4) * n  # each side, so it never reaches the rows next to it
-        help_y = y + (38 if step < 78 else 43)
+        if not helps and i > cursor:
+            y += small + n
+        help_y = y + big + n if n > 1 else y + (38 if step < 78 else 43)
         if on:
             if n > 1:  # the bar holds the help line too, a dot round both
-                bottom = help_y + p.letters(p.small).get_height() + n
-                p.chosen((LEFT - 10, y - n, RIGHT - LEFT + 20, bottom - y + n), AMBER, 0)
+                p.chosen((LEFT - 10, y - n, RIGHT - LEFT + 20, big + small + 3 * n), AMBER, 0)
             else:
                 p.chosen((LEFT - 10, y - 8, RIGHT - LEFT + 20, p.letters(p.big).get_height() + 16), AMBER, 0)
             p.text(LEFT, y, ">", p.big, AMBER)
         p.text(LEFT + 44, y, name, p.big, AMBER if on else INK)
         p.text(RIGHT, y, value, p.big, DIM if value in OFF_WORDS else AMBER, right=True)
-        p.text(LEFT + 44, help_y, what, p.small, DIM)
+        if helps or on:
+            p.text(LEFT + 44, help_y, what, p.small, DIM)
 
 
 # --------------------------------------------------------------------------- boxes over the screen ---
