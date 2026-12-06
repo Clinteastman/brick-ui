@@ -340,3 +340,27 @@ def test_a_chosen_item_row_shows_even_with_nothing_to_light(mark):
     # the first row, shut in b: its own area differs once it is chosen in a
     top = pygame.Rect(0, 96, W, 104)
     assert pygame.image.tobytes(a.subsurface(top), "RGB") != pygame.image.tobytes(b.subsurface(top), "RGB")
+
+
+@pytest.mark.parametrize("look", looks.READY)
+@pytest.mark.parametrize("scene", sorted(gallery.SCENES))
+def test_no_text_past_the_screen_edge(scene, look):
+    """Every line of text on every gallery screen stays on the screen, in every look (dot-matrix letters are
+    wider: the settings help ran off the right edge in 0.5.0)."""
+    p = Painter(pygame.Surface((W, H)), looks.make(look))
+    p.trace = []
+    p.fill()
+    gallery.SCENES[scene](p)
+    screen = pygame.Rect(0, 0, W, H)
+    assert [t for kind, rect, *t in p.trace if kind == "text" and not screen.contains(rect)] == []
+
+
+@pytest.mark.parametrize("look", looks.READY)
+def test_settings_help_lines_fit_whole(look):
+    """The shared settings rows' help lines fit without being cut, even in dot-matrix's wider letters."""
+    from brick_ui import parts, settings
+
+    p = Painter(pygame.Surface((W, H)), looks.make(look))
+    s = settings.Settings("test", Path("/nonexistent/settings.json"))
+    for _name, _value, what in settings.rows(s):
+        assert p.width(what, p.small) <= parts.RIGHT - parts.LEFT - 44, what
