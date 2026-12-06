@@ -311,6 +311,23 @@ class Vfd(Look):
             s.blit(pygame.transform.scale(self.glow.subsurface(hr), g.size), g, special_flags=pygame.BLEND_ADD)
             self._wires(s, g)
 
+    def make_glow(self, s: pygame.Surface) -> pygame.Surface:
+        """The glow of a frame (already through the mesh) plus the glass, full size, to add to it. Works it out
+        afresh; the look's own kept layers are left alone."""
+        w, h = s.get_size()
+        if self._size != (w, h):
+            self.prepare((w, h))
+        near = pygame.transform.smoothscale(pygame.transform.scale(s, (w // 2, h // 2)),
+                                            (w // NEAR_SHRINK, h // NEAR_SHRINK))
+        far = pygame.transform.smoothscale(near, (max(1, w // FAR_SHRINK), max(1, h // FAR_SHRINK)))
+        v1, v2 = round(255 * NEAR_GLOW), round(255 * FAR_GLOW)
+        blend_fill(far, (v2, v2, v2), pygame.BLEND_MULT)
+        blend_fill(near, (v1, v1, v1), pygame.BLEND_MULT)
+        near.blit(areas.up(far, FAR_SHRINK // NEAR_SHRINK, 1, near.get_rect()), (0, 0), special_flags=pygame.BLEND_ADD)
+        near.blit(self.glass, (0, 0), special_flags=pygame.BLEND_ADD)
+        half = areas.up(near, NEAR_SHRINK // 2, 1, pygame.Rect(0, 0, w // 2, h // 2))
+        return pygame.transform.scale(half, (w, h))
+
     def _wires(self, s: pygame.Surface, area: pygame.Rect) -> None:
         keep = round(255 * (1 - WIRE_DIM))
         for rect in self.wires:

@@ -209,6 +209,17 @@ def test_leaving_an_apps_own_look_starts_from_the_frame_as_drawn():
     assert s.get_at((5, 0))[:3] == (255, 255, 255)
 
 
+def test_vfd_make_glow_is_the_glow_the_finish_adds():
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("vfd"))
+    base(p)
+    look = p.look
+    meshed = s.copy()
+    meshed.blit(looks.vfd.mesh_for(W, H)[0], (0, 0), special_flags=pygame.BLEND_MULT)
+    look.finish(s)
+    assert diff(look.make_glow(meshed), look._big) == (0.0, 0)
+
+
 def test_dotmatrix_covers_a_size_that_is_not_whole_dots():
     s = pygame.Surface((1025, 769))
     s.fill((255, 255, 255))
