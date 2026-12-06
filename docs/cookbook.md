@@ -76,7 +76,8 @@ app only" rows, then a setting of the app's own.
 <!-- from examples/settings_screen.py -->
 ```python
         for button in inputs.presses(pairs):
-            shared = len(settings.ROWS)  # LOOK, COLOUR, DIMMER, This app only
+            shown = settings.shown(display)  # LOOK, COLOUR, DIMMER, MESH (VFD only), This app only
+            shared = len(shown)
             if button in ("quit", "b"):
                 running = False
             elif button in ("up", "down"):
@@ -86,14 +87,14 @@ app only" rows, then a setting of the app's own.
                 look = display.apply(look)
             elif button in ("left", "right", "a"):
                 if cursor < shared:
-                    if settings.press(display, cursor, button):
+                    if settings.press_row(display, shown[cursor][0], button):
                         look = display.apply(look)  # the same object unless the LOOK itself changed
                 else:
                     sounds = not sounds
             p.look = look
             pacer.set_look(look)  # also wakes the pacer, so the screen is drawn again
         if pacer.due():
-            rows = settings.rows(display) + [("Sounds", "On" if sounds else "Off", "Clicks when you move.")]
+            rows = settings.shown(display) + [("Sounds", "On" if sounds else "Off", "Clicks when you move.")]
             p.header("Display")
             parts.settings(p, rows, cursor)
             p.footer([("dpad", "Change"), ("y", "Dimmer"), ("b", "Back")])

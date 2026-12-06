@@ -362,5 +362,6 @@ def test_settings_help_lines_fit_whole(look):
 
     p = Painter(pygame.Surface((W, H)), looks.make(look))
     s = settings.Settings("test", Path("/nonexistent/settings.json"))
-    for _name, _value, what in settings.rows(s):
+    s.data = {"look": look}  # this look's rows (VFD has MESH)
+    for _name, _value, what in settings.shown(s):
         assert p.width(what, p.small) <= parts.RIGHT - parts.LEFT - 44, what

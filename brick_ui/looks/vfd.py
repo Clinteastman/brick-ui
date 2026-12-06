@@ -38,9 +38,12 @@ WARM = (255, 120, 50)
 GHOST = (48, 52, 50)  # unlit segments as they end up on screen
 GHOST_DRAWN = (22, 24, 23)  # drawn this dark, as the mesh and glow lift it to about GHOST
 GLASS = (8, 11, 12)
-MESH_PITCH = 3  # px between the mesh's holes on screen
+# the hex mesh over the light, by name (the MESH setting): (px between holes on screen, how much light the wire
+# between the holes lets through). Halves work for the pitch: 4.5 px repeats over two holes.
+MESHES = {"bold": (6, 0.15), "fine": (4.5, 0.15)}
+MESH_TITLES = {"bold": "Bold", "fine": "Fine"}
+MESH = "bold"  # the agreed one (Chris, on the Brick: the one that stands out most)
 MESH_HOLE = 0.44  # hole size, as a share of the pitch
-MESH_WIRE = 0.3  # how much light the wire between the holes lets through
 MESH_ROWS = 30  # the mesh is worked out for this many hex rows, then repeated down the screen
 WIRE_STEP, WIRE_FIRST = 64, 22  # grid wires: every 64 px from y 22
 WIRE_DIM, WIRE_LIGHT = 0.38, 13  # a wire takes 38% of the light and glows a little itself
@@ -71,31 +74,48 @@ def phosphor(level: float, warm: bool, light: float = 1.0, lit=PHOSPHOR, accent=
 _MESH: dict = {}
 
 
-def mesh_rows() -> int:
+def mesh_name(mesh: str | None) -> str:
+    """The mesh by name; the agreed one (MESH) for None or an unknown name."""
+    return mesh if isinstance(mesh, str) and mesh in MESHES else MESH
+
+
+def mesh_rows(mesh: str | None = None) -> int:
     """How many rows the mesh takes to repeat (mesh_tile()'s height): it is the same every MESH_ROWS hex rows."""
-    band = round(MESH_ROWS * MESH_PITCH * 2 * math.sqrt(3) / 2)
+    band = round(MESH_ROWS * MESHES[mesh_name(mesh)][0] * 2 * math.sqrt(3) / 2)
     return (band + band % 2) // 2
 
 
-def mesh_for(w: int, h: int) -> tuple[pygame.Surface, float]:
+def mesh_for(w: int, h: int, mesh: str | None = None) -> tuple[pygame.Surface, float]:
     """The mesh at a screen size, and how much light it lets through on average; made once a run."""
-    if (w, h) not in _MESH:
-        tile = mesh_tile()
+    key = (w, h, mesh_name(mesh))
+    if key not in _MESH:
+        tile = mesh_tile(mesh)
         tw, th = tile.get_size()
         mean = sum(tile.get_at((x, y))[0] for x in range(tw) for y in range(th)) / (tw * th * 255)
-        _MESH[(w, h)] = (tiled(tile, w, h), mean)
-    return _MESH[(w, h)]
+        _MESH[key] = (tiled(tile, w, h), mean)
+    return _MESH[key]
 
 
-def mesh_tile() -> pygame.Surface:
-    """One repeat of the hex mesh as a grey surface to multiply by: MESH_PITCH wide, MESH_ROWS hex rows tall.
-    Worked out at twice the size for soft edges, then averaged down."""
+def mesh_across(mesh: str | None = None) -> int:
+    """How many holes across the mesh takes to repeat in whole px: 1, or 2 for a pitch of a half (4.5 px)."""
+    pitch = MESHES[mesh_name(mesh)][0]
+    k = 1
+    while abs(pitch * 2 * k - round(pitch * 2 * k)) > 1e-9 or round(pitch * 2 * k) % 2:
+        k += 1
+    return k
+
+
+def mesh_tile(mesh: str | None = None) -> pygame.Surface:
+    """One repeat of the hex mesh as a grey surface to multiply by: its pitch x mesh_across() wide, MESH_ROWS hex
+    rows tall. Worked out at twice the size for soft edges, then averaged down."""
+    mesh = mesh_name(mesh)
     s = 2
-    pitch = MESH_PITCH * s
+    pitch_px, wire = MESHES[mesh]
+    pitch = pitch_px * s
     band = round(MESH_ROWS * pitch * math.sqrt(3) / 2)
     band += band % 2  # even, so it halves cleanly
     rowh = band / MESH_ROWS
-    w2 = pitch  # the pattern repeats every pitch across (odd rows shift by half a pitch)
+    w2 = round(pitch * mesh_across(mesh))  # the pattern repeats every pitch across (odd rows shift by half a pitch)
     grey = [[0.0] * w2 for _ in range(band)]
     for y in range(band):
         for x in range(w2):
@@ -110,7 +130,7 @@ def mesh_tile() -> pygame.Surface:
                     dx, dy = abs(x - cx), abs(y - cy)
                     best = min(best, max(dx, dx * 0.5 + dy * 0.866))
             hole = max(0.0, min(1.0, (pitch * MESH_HOLE - best) / 0.9))
-            grey[y][x] = (MESH_WIRE + (1 - MESH_WIRE) * hole) * 255
+            grey[y][x] = (wire + (1 - wire) * hole) * 255
     tile = pygame.Surface((w2 // s, band // s))
     for y in range(band // s):
         for x in range(w2 // s):
@@ -153,8 +173,11 @@ class Vfd(Look):
         Preset("white", "White", (215, 232, 255), (255, 140, 70), glass=(9, 10, 12)),
     )
 
-    def __init__(self, dimmer: int = DIMMER_TOP, colour: str | None = None):
+    MESHES = tuple(MESHES)
+
+    def __init__(self, dimmer: int = DIMMER_TOP, colour: str | None = None, mesh: str | None = None):
         super().__init__(dimmer, colour)
+        self.mesh_name = mesh_name(mesh)  # which hex mesh (MESHES); fixed for the look: a new mesh is a new look
         self._size = None
         self.mesh = None
         self.glass = None
@@ -180,7 +203,7 @@ class Vfd(Look):
 
     def through(self, drawn) -> tuple:
         """A drawn colour through the mesh (on average) on the glass; the glow, which only adds, is left out."""
-        mean = mesh_for(1024, 768)[1]
+        mean = mesh_for(1024, 768, self.mesh_name)[1]
         return tuple(min(255, round(c * mean + g)) for c, g in zip(drawn, self.glass_colour()))
 
     def glass_colour(self) -> tuple:
@@ -218,7 +241,7 @@ class Vfd(Look):
     def prepare(self, size) -> None:
         """Make the mesh, glass and wires for a screen size. finish() does it on the first frame if not done."""
         w, h = size
-        self.mesh = mesh_for(w, h)[0]
+        self.mesh = mesh_for(w, h, self.mesh_name)[0]
         self.glass = glass_surface(max(1, w // NEAR_SHRINK), max(1, h // NEAR_SHRINK), self.glass_colour())
         self.wires = [pygame.Rect(0, y, w, 1) for y in range(WIRE_FIRST, h, WIRE_STEP)]
         self.glow = None
@@ -279,14 +302,14 @@ class Vfd(Look):
 
     def _c_layers(self, s: pygame.Surface) -> dict:
         """The C path's kept surfaces, in s's pixel layout: the frame through the mesh (lit), near, far and comb,
-        the glass, and the mesh's first mesh_rows() rows (it repeats down the frame)."""
+        the glass, and the mesh's first mesh_rows(self.mesh_name) rows (it repeats down the frame)."""
         w, h = s.get_size()
         key = (w, h, s.get_masks(), id(self.glass))
         cl = self._cl
         if cl.get("key") != key:
             fresh = cl.get("key", (None,) * 4)[:3] != key[:3]
             if fresh:
-                rows = mesh_rows()
+                rows = mesh_rows(self.mesh_name)
                 strip = pygame.Surface((w, rows), 0, s)
                 strip.blit(self.mesh, (0, 0), (0, 0, w, rows))
                 cl.clear()
@@ -468,20 +491,21 @@ def _self_check() -> bool:
     for _ in range(14):
         frame.fill(tuple(rng.randrange(256) for _ in range(3)),
                    (rng.randrange(96), rng.randrange(64), rng.randrange(2, 30), rng.randrange(2, 20)))
-    py, c = frame.copy(), frame.copy()
-    look = Vfd()
-    look.prepare(frame.get_size())
-    look._whole(py)
-    try:
-        look.glow = None
-        look._whole_c(c)
-    except Exception as e:  # a library that cannot run: pure Python
-        native.failed("vfd", repr(e))
-        return False
-    top, mean = native.difference(py, c)
-    if top > CHECK_MAX or mean > CHECK_MEAN:
-        native.failed("vfd", "max %d, mean %.2f" % (top, mean))
-        return False
+    for mesh in MESHES:  # every mesh: each has its own strip height
+        py, c = frame.copy(), frame.copy()
+        look = Vfd(mesh=mesh)
+        look.prepare(frame.get_size())
+        look._whole(py)
+        try:
+            look.glow = None
+            look._whole_c(c)
+        except Exception as e:  # a library that cannot run: pure Python
+            native.failed("vfd", repr(e))
+            return False
+        top, mean = native.difference(py, c)
+        if top > CHECK_MAX or mean > CHECK_MEAN:
+            native.failed("vfd", "%s mesh: max %d, mean %.2f" % (mesh, top, mean))
+            return False
     return True
 
 

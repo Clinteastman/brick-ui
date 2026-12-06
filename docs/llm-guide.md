@@ -17,7 +17,7 @@ A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, aarch64
 - a `Pacer` that draws only when something changed,
 - line pictures, big numbers, dials, shapes and pictures made of dots.
 
-brick-ui lays out at 1024 x 768 only (in 0.6.1); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
+brick-ui lays out at 1024 x 768 only (in 0.6.2); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
 
 ## The shape of every app
 
@@ -90,7 +90,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Handle `"quit"`.** It comes from Start + Select, Esc, or closing the window.
 - **Show button hints** on every screen with `p.footer([...])`.
 - **Take the look from the shared settings** (`settings.Settings("my-app").look()`), and offer the shared rows
-  (`settings.rows(display)`, `settings.press(...)`) on your settings screen.
+  (`settings.shown(display)`, `settings.press_row(...)`) on your settings screen.
 - **After the look changes:** `look = display.apply(look)`, then `p.look = look` and `pacer.set_look(look)`.
 - **Show colour pictures with `p.picture(img, box)`.** They keep their true colours on top of the look. Make the
   picture once and pass the same object every frame.
@@ -113,7 +113,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Don't put text in picture colours** (`BLUE`, `GREEN`, `RED`). They are for line pictures, chips and stripes.
 - **Don't do pixel-by-pixel work per frame**, and don't redo big dot pictures every frame.
 - **Don't save your app's own settings in the shared settings file.** Use your own file.
-- **Don't use another screen size.** brick-ui 0.6.1 lays out for 1024 x 768 (`style.W`, `style.H`).
+- **Don't use another screen size.** brick-ui 0.6.2 lays out for 1024 x 768 (`style.W`, `style.H`).
 
 ## The API you need most
 
@@ -127,7 +127,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 | fit or wrap text | `p.fit(text, width)`, `p.wrap(text, width)` |
 | a list | `fits = parts.list_rows(p, [Row(label, sub, right)], sel)` |
 | settings rows | `parts.settings(p, [(name, value, what)], cursor)` |
-| the shared display rows | `settings.rows(display)`, `settings.press(display, row, button)` |
+| the shared display rows | `settings.shown(display)`, `settings.press_row(display, name, button)` |
 | a menu, question, toast | `parts.menu(p, title, [(label, value)], sel)`, `parts.question(p, text)`, `parts.toast(p, msg)` |
 | why a list is empty | `parts.empty(p, text, error=False)` |
 | text blocks with labels | `parts.sections(p, [(text, colour)], x, y, width, bottom)` |

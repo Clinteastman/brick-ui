@@ -82,12 +82,23 @@ def test_vfd_lower_dimmer_is_darker_at_every_step():
     assert sums == sorted(sums) and len(set(sums)) == len(sums)
 
 
-def test_mesh_tile_repeats_and_has_holes_and_wire():
-    tile = vfd.mesh_tile()
-    assert tile.get_width() == vfd.MESH_PITCH
+@pytest.mark.parametrize("mesh", list(vfd.MESHES))
+def test_mesh_tile_repeats_in_whole_px_and_has_holes_and_wire(mesh):
+    pitch, _wire = vfd.MESHES[mesh]
+    tile = vfd.mesh_tile(mesh)
+    assert tile.get_width() == round(pitch * vfd.mesh_across(mesh))  # 4.5 px: two holes, 9 px
+    assert tile.get_height() == vfd.mesh_rows(mesh)
     values = {tile.get_at((x, y))[0] for x in range(tile.get_width()) for y in range(tile.get_height())}
     assert max(values) > 200  # holes let light through
-    assert min(values) < 120  # the wire between holds it back (30%, softened by averaging)
+    assert min(values) < 120  # the wire between holds it back (15%, softened by averaging)
+
+
+def test_mesh_is_chosen_by_name_and_unknown_is_the_agreed_one():
+    assert vfd.MESH == "bold" and looks.make("vfd").mesh_name == "bold"
+    assert looks.make("vfd", mesh="fine").mesh_name == "fine"
+    assert looks.make("vfd", mesh="huge").mesh_name == "bold"
+    assert looks.make("plain", mesh="fine").mesh_name is None  # looks without a mesh ignore it
+    assert vfd.MESH_TITLES.keys() == vfd.MESHES.keys()
 
 
 def lit_block(look, dimmer_colour=INK):

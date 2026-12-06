@@ -107,6 +107,8 @@ class Look:
     digits = "lines"  # big numbers: "lines" (thin strokes, OP-1 style) or "segments" (7-segment counter)
     snap = 1  # text is placed on a grid this many px wide (a dot-matrix look puts letters on its dots)
     mark = "box"  # how Painter.chosen() marks the chosen row, item or key: "box" an edge (dot-matrix: see there)
+    MESHES: tuple[str, ...] = ()  # the meshes over the light this look offers (the MESH setting); none here
+    mesh_name = None
     PRESETS = (
         Preset("amber", "Amber", _INK, _AMBER),
         Preset("blue", "Blue", _INK, (90, 170, 255)),

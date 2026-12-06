@@ -175,11 +175,12 @@ def scene_pictures(p: Painter) -> None:
 
 
 def scene_display(p: Painter) -> None:
-    """The shared display settings rows (settings.rows), showing this look's own choice."""
+    """The shared display settings rows (settings.shown: VFD has MESH), showing this look's own choice."""
     p.header("Display")
     s = settings.Settings("gallery", Path(os.devnull))
-    s.data = {"look": p.look.name, "dimmer": p.look.dimmer, "colour": {p.look.name: p.look.preset.name}}
-    parts.settings(p, settings.rows(s), 1)
+    s.data = {"look": p.look.name, "dimmer": p.look.dimmer, "colour": {p.look.name: p.look.preset.name},
+              "mesh": p.look.mesh_name}
+    parts.settings(p, settings.shown(s), 1)
     p.footer([("dpad", "Change"), ("b", "Back")])
 
 

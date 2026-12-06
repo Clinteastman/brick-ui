@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.2 (December 2026)
+
+- **A bigger, clearer VFD mesh, and a MESH setting** (Chris on the Brick: the 3 px hex mesh was hard to see).
+  Two meshes, both with a darker wire (15% of the light through it, was 30%): **Bold**, 6 px between holes (twice
+  the old size, the default: "it stands out the most"), and **Fine**, 4.5 px. Chosen from mock-ups at 3, 4.5 and
+  6 px on the Brick.
+- The MESH is a shared setting like LOOK: saved in the shared file (`"mesh"`) and kept per app with "This app
+  only". New `settings.shown(display)` gives the shared rows with a MESH row (only while the look is VFD, after
+  DIMMER), and `settings.press_row(display, name, button)` changes one by name. `settings.rows()`, `ROWS` and
+  `settings.press(display, index, button)` still give and press the four fixed rows, so apps that press rows by
+  index (FM-1) keep working unchanged; move to `shown()` and `press_row()` to offer MESH
+  (`examples/settings_screen.py` and the cookbook do).
+- `looks.make(..., mesh=)`, `Vfd(..., mesh=)`, `looks.vfd.MESHES`, `MESH`, `MESH_TITLES`, `mesh_name()`; the mesh
+  helpers take the mesh by name. A new MESH is a new look object (`Settings.apply()`), as a new LOOK is.
+- The native core's self-check runs at both meshes; the C finish costs the same at any mesh size.
+- `MESH_PITCH` and `MESH_WIRE` are gone (each mesh has its own, in `MESHES`).
+
 ## 0.6.1 (December 2026)
 
 - `parts.settings(..., bottom=)`: where the rows must end, for an app that draws something under them (Tape
