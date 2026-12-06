@@ -210,7 +210,10 @@ class Painter:
         self.s.fill(self.c(colour))
 
     def rect(self, colour, rect, width: int = 0) -> None:
-        rect = self._snapped(pygame.Rect(rect))
+        rect = pygame.Rect(rect)
+        if rect.w <= 0 or rect.h <= 0:
+            return  # nothing to draw (a progress bar at 0%), on a dot grid too
+        rect = self._snapped(rect)
         if self.look.snap > 1 and width > 0:
             width = self._thick(width) * self.look.snap
         if self.trace is not None:

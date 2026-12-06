@@ -110,3 +110,13 @@ def test_partial_finish_equals_whole_at_every_pitch(pitch):
 
     d = np.abs(pygame.surfarray.array3d(s).astype(int) - pygame.surfarray.array3d(want).astype(int))
     assert d.max() <= 8, d.max()
+
+
+def test_an_empty_rect_draws_nothing_on_the_grid():
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("dotmatrix"))
+    p.fill((0, 0, 0))
+    before = s.copy()
+    p.rect((242, 242, 242), (100, 100, 0, 26))  # parts.progress() at 0%
+    p.rect((242, 242, 242), (100, 200, 300, 0))
+    assert pygame.image.tobytes(s, "RGB") == pygame.image.tobytes(before, "RGB")
