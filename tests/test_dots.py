@@ -8,7 +8,9 @@ from brick_ui import Painter, dots, looks
 
 def lit(s, rect):
     r = pygame.Rect(rect)
-    return sum(1 for y in range(r.top, r.bottom) for x in range(r.left, r.right) if max(s.get_at((x, y))[:3]) > 12)
+    bg = s.get_at((1010, 10))[:3]  # nothing is drawn there: the background as the look draws it
+    return sum(1 for y in range(r.top, r.bottom) for x in range(r.left, r.right)
+               if max(abs(a - b) for a, b in zip(s.get_at((x, y))[:3], bg)) > 12)
 
 
 def test_line_is_dots_not_a_solid_line(screen):

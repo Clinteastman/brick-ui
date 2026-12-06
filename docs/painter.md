@@ -41,8 +41,10 @@ scripts) falls back to DejaVu Sans if the system has it.
 
 `font` may be a `Letters` (`p.small`, `p.body`, `p.big`) or a pixel size (2, 3, 4, or any other whole number).
 
-In the dot-matrix look, text is moved onto the 4 px dot grid so each letter pixel lands on dots. You do not need to
-do anything for this.
+In the dot-matrix look, text is moved onto the 5 px dot grid so each letter pixel lands on whole dots, and the
+letters are bigger: sizes 2 and 3 use a 3 x 5 alphabet (20 px a letter, 25 px tall), size 4 the 5 x 7 one at one
+dot a pixel (30 px a letter, 35 px tall). Lines, box edges and rings are drawn as whole dots too (at least one dot
+thick). You do not need to do anything for this, but leave room: text that fits in plain may be cut ("...") here.
 
 ## Shapes
 

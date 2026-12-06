@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.5.0 (December 2026)
+
+- **Dot-matrix reads as dots on the Brick**: one dot every 5 px (204 x 153, was 4 px and 256 x 192), each a hard
+  4 px square with a 1 px dark gap (half-lit corners), and no glow. On the Brick's 400 ppi screen the old soft,
+  glowing 4 px dots ran together into flat blue. Chosen from mock-ups at 4, 5 and 6 px; `DotMatrix(pitch=4)`
+  still takes 4 px. 6 px is not offered (`ValueError`, as for 3): the layouts assume letters no taller than 5 px
+  dots, and at 6 px text ran into text on five gallery screens. Every whole dot is used (256 x 192 at
+  4 px, 204 x 153 at 5); the few px past the last whole dot (right and bottom) are gap.
+- **Everything on whole dots**: on a dot grid the Painter draws lines, `lines`, box edges, outlined polygons and
+  rings as whole dots (Bresenham and midpoint circles on the grid, at least one dot thick), boxes from dot edge to
+  dot edge, and `dots.dot` as the display's own dot. The look takes one pixel from the middle of each dot (no
+  averaging), so nothing is half lit.
+- **Letters on the grid**: sizes 2 and 3 use the 3 x 5 alphabet (20 px a letter, 25 px tall at 5 px); sizes 4 and
+  up the 5 x 7 one with each pixel `max(1, round(size / grid))` dots square (`pixelfont.dots_a_pixel`). Text is
+  bigger than in plain, so long lines are cut sooner. Button hints keep whole-dot gaps.
+- **Cheaper**: the finish no longer halves the frame, smooths it or adds a glow. On a PC the dot-matrix finish of
+  a whole frame went from 1.0 to 0.6 ms (median). On the Brick (CPU path, `tools/bench.py --headless`, median of
+  two rounds) the finish of a whole frame went from about 31 to 18.5 ms and a whole frame from 36 to 39 ms down to
+  26 to 30 ms (list, home, playing); all moving with `"auto"` from 41.4 to 33.8 ms. `"auto"` frames that change
+  little cost about the same as before (still 7.8 to 10.2, scrolling 22.0 to 25.6, progress bar 15.6 to 19.3 ms:
+  the check, not the finish, and noisy). The GPU path was not timed on the Brick.
+- Partial frames work with a screen that is not whole dots: `Look.partial_ok(w, h)`.
+- GPU: the dot-matrix finish takes the dots by nearest pixels, as the CPU does.
+- **The chosen thing without an edge** (Chris on the Brick: the edge round FM-1's chosen menu item covered letters).
+  `Painter.chosen()` marks the chosen row, item or key; `parts` (home, list rows, settings, menu, item rows and
+  cards) and the keyboard use it. Plain and VFD draw the edge as before. Dot-matrix draws none: the chosen thing
+  is a fully lit bar with its letters' dots fully off and a dot of bar round every line of text (mark
+  `"inverse"`, the default, Chris's pick; the bar grows to keep that dot). Off is new: as dark as the gaps, below
+  unlit, so the letters read; screens draw unlit a little above 0 (`DotMatrix.unlit_drawn()`). Or
+  `DotMatrix(mark="bright")`: three steps of text (chosen and the accent fully lit, white text 80%, dim text 60%)
+  and the chosen text lights fully. No edge or rule
+  comes within a dot of text on any gallery screen (a test checks): chips on a dot grid lose their edge (outlined)
+  or grow a dot round the word (filled, whose letters were cut before), notes move a dot clear of the hints' rule,
+  and a card's foot a dot clear of its edge. Lines of small text in cards, open item rows and the keyboard's
+  results are a dot apart on a dot grid (`parts.line_step`); they touched before.
+- **Settings on a dot grid**: rows are laid out from the dot letters' real heights, a dot between name and help;
+  the chosen bar holds the help line too (inverse, a dot round both) and never reaches the next row (with eight
+  settings it turned the next one inverse too). When every help line cannot fit (more than eight rows), only the
+  chosen row shows its help.
+- `parts.cell_map` on a dot grid: cells and gaps of whole dots (they came out uneven), and the legend wraps
+  instead of running off the screen.
+- Item rows on a dot grid take their layout from the dot letters' heights (`parts.row_heights`: 125 and 215 px
+  at 5 px dots): the chips no longer cover the maker line's last dots, and the count, its word and the trend on
+  the right stay a dot apart.
+- The step trail's underline sits a dot under the dot letters (it covered their last row).
+- A chosen card or item row in dot-matrix has its edge lit in its colour (a dot clear of its text), so it shows
+  even when its name is already fully lit.
+- `Painter.box()` ends the chosen mark of a row it covers, so a toast's lines over the chosen row are not drawn
+  as the inverse bar's (off) letters.
+- The keyboard's long input keeps as much of its end as fits (dot letters are wider; the cursor was cut off).
+- **Text draws faster in every look**: the Painter keeps pixel letters colour-keyed and run-length coded instead of
+  with per-pixel alpha (the same pixels; a line of big letters blits about 7 times faster on a PC). On the Brick
+  the bigger dot-matrix letters had made drawing a frame about 3 ms dearer.
+- The GPU path forgets the frame's chosen marks when it shows it (it does not call `Painter.finish()`).
 ## 0.4.4 (December 2026)
 
 - **`changed="auto"` gives up sooner on moving frames**: once the band checksums show that more than half the frame

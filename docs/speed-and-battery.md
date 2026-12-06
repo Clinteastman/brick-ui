@@ -36,7 +36,7 @@ which: `screen.show(p, changed=[rects])`, or `p.finish(changed=[rects])` without
 - **CPU path**: the look redoes only what the rects affect. VFD and dot-matrix keep their layers between frames
   (the frame as drawn, the frame through the mesh or the dot grid, the small glows) and bring them up to date under
   each rect only; the finished pixels are rebuilt in each rect grown by the glow's reach (VFD 40 px, dot-matrix
-  8 px). It comes out exactly as finishing the whole frame would (tests check it).
+  half a dot). It comes out exactly as finishing the whole frame would (tests check it).
 - **GPU path**: only the rects are sent. For a picture on top that you redraw in place (a true-colour reel),
   call `screen.changed(surf)` (or `screen.changed(surf, rects)`): its own texture gets the new pixels. Do not
   `forget()` it each frame: that makes a new texture and sends it all, about 1 ms on the Brick.
@@ -119,6 +119,23 @@ plain too on a mostly still screen.
 An app that knows when most of the screen changes (the chosen line moved) can finish those frames whole with
 `p.finish()` and use `"auto"` for the rest: the whole frames then pay no check. In 0.4.4 such a whole finish costs
 what it costs without `"auto"` (VFD on the Brick: 34.2 ms after `"auto"` frames, 34.4 without; 0.4.3: 41.8).
+
+Dot-matrix in 0.5.0 (5 px dots, no glow) on the Brick, CPU path, `tools/bench.py --headless`, median ms of two
+rounds, 0.4.4 then 0.5.0 (the tables above are 0.4.4):
+
+| Screen | Frame 0.4.4 | Frame 0.5.0 | Finish 0.4.4 | Finish 0.5.0 |
+|---|---|---|---|---|
+| list | 35.7 | 25.9 | 31.2 | 18.8 |
+| home | 38.5 | 30.3 | 31.2 | 18.5 |
+| playing | 39.4 | 28.9 | 31.7 | 18.2 |
+| tape (partial) | 9.8 | 9.9 | 7.7 | 5.4 |
+| still, auto | 7.8 | 10.2 | 4.2 | 4.5 |
+| scrolling, auto | 22.0 | 25.6 | 18.5 | 19.0 |
+| progress bar, auto | 15.6 | 19.3 | 11.8 | 12.8 |
+| all moving, auto | 41.4 | 33.8 | 36.8 | 26.1 |
+
+A whole finish is about 40% cheaper. Frames that `"auto"` finishes in part cost about the same (the check
+dominates; the still row was 11.5 and 8.9 in the two rounds). The GPU path was not timed.
 
 ## The GPU path
 

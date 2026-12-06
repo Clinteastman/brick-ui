@@ -157,15 +157,18 @@ def scene_pictures(p: Painter) -> None:
         x = LEFT + 50 + n * 104
         pictures.pictogram(p, name, x, TOP + 90, 88, c, 0.62, True, T)
         pictures.pictogram(p, name, x, TOP + 220, 88, c, 0.62, False, T)
-        p.text(x, TOP + 290, name, p.small, DIM, centre=True)
-    p.rule(TOP + 320)
+        # on a dot grid the letters are wider than the gap between pictures: every other name a line lower
+        down = parts.line_step(p, p.small, 0) if p.look.snap > 1 and n % 2 else 0
+        p.text(x, TOP + 290 + down, name, p.small, DIM, centre=True)
+    p.rule(TOP + 320 + (parts.line_step(p, p.small, 0) if p.look.snap > 1 else 0))
     pictures.dial(p, 110, 560, 50, 70)
     pictures.reel(p, 260, 560, 40, 35)
     pictures.tick_gauge(p, 400, 570, 60, 0.6, GREEN)
     pictures.line_number(p, 520, 500, "1984", 84, BLUE)
     pictures.seven_segments(p, RIGHT, 500, "42", 84, AMBER, right=True)
-    p.text(520, 600, "thin-line number", p.small, DIM)
-    p.text(RIGHT, 600, "7-segment counter", p.small, DIM, right=True)
+    grid = p.look.snap > 1  # wider letters: the short names, or the two would run into each other
+    p.text(520, 600, "thin-line" if grid else "thin-line number", p.small, DIM)
+    p.text(RIGHT, 600, "7-segment" if grid else "7-segment counter", p.small, DIM, right=True)
     parts.draw_chips(p, LEFT, 640, RIGHT, [Chip("new", GREEN, True), Chip("new version", BLUE, True),
                                            Chip("link only", RED, True), Chip("beta", AMBER, True),
                                            Chip("saved", INK, True), Chip("on 1.4", GREEN), Chip("pads", DIM)])

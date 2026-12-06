@@ -171,8 +171,9 @@ def test_picture_in_look_goes_through_the_look(screen):
     pic.fill((200, 40, 40))
     p = Painter(screen, looks.make("dotmatrix"))
     p.picture(pic, pygame.Rect(0, 0, 20, 20), in_look=True)
-    r, g, b = screen.get_at((10, 10))[:3]
-    assert r == g == b  # grey: the dot-matrix shows pictures in its own shades
+    shown = screen.get_at((10, 10))[:3]
+    grey = [(c - u) * 255 / (255 - u) for c, u in zip(shown, p.look.unlit_drawn())]
+    assert max(grey) - min(grey) < 2  # grey: the dot-matrix shows pictures in its own shades (black as unlit)
     assert not p.over
 
 
@@ -186,11 +187,12 @@ def test_keep_puts_a_part_back_as_drawn(screen):
 
 
 def test_text_lands_on_the_dot_grid(screen):
-    p = Painter(screen, looks.make("dotmatrix"))
+    look = looks.make("dotmatrix")
+    p = Painter(screen, look)
     p.fill()
     p.text(41, 30, "I", 4)
-    xs = [x for x in range(30, 60) if screen.get_at((x, 34))[0]]
-    assert xs and xs[0] % 4 == 0
+    xs = [x for x in range(30, 70) if screen.get_at((x, 32))[0]]
+    assert xs and xs[0] % look.snap == 0
 
 
 def test_forget_picture_shows_new_content(screen):
@@ -301,3 +303,17 @@ def test_row_placeholder_lines_do_not_overlap(name):
     parts.thumb(p, parts.Item(name="SAMPLE SYNTH"), pygame.Rect(40, 100, parts.THUMB_W, parts.THUMB_H))
     for (y0, h0), (y1, _h1) in zip(seen, seen[1:]):
         assert y1 >= y0 + h0 + 4  # a gap between the lines, not just touching
+
+
+@pytest.mark.parametrize("look", ["plain", "vfd", "dotmatrix"])
+def test_keyboard_long_input_fits_the_screen(look):
+    """A long input shows "..." and its end, cursor included, inside the screen in every look (dot letters are
+    wider)."""
+    from brick_ui.keyboard import draw_keyboard
+
+    p = Painter(pygame.Surface((W, H)), looks.make(look))
+    p.fill()
+    p.trace = []
+    draw_keyboard(p, KeyboardState("x" * 40, max_text=60))
+    (rect, text), = [(r, t) for kind, r, *rest in p.trace if kind == "text" for t in rest if t.endswith("x_")]
+    assert text.startswith("...") and text.endswith("x_") and rect.right <= RIGHT, (text, rect)

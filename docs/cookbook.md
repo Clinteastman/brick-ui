@@ -219,7 +219,7 @@ Things to know:
   doubt, draw the whole frame and pass nothing: that is always right. To keep drawing inside a rect, draw with
   `p.s.set_clip(rect)`, and set it back with `p.s.set_clip(None)` before the frame is shown.
 - A whole frame gains nothing from `partial=True`. It helps only when a small part changes.
-- The look redoes a margin round each rect (the glow's reach: VFD 40 px, dot-matrix 8 px), so many small rects
+- The look redoes a margin round each rect (the glow's reach: VFD 40 px; dot-matrix half a dot, as the Painter moves things onto its dots), so many small rects
   far apart cost more than one rect round them. `brick_ui.areas` merges and clips rects.
 - When the shell slides on or off the screen, move the baked view: `p.glass(b, new_at)` costs the same anywhere,
   and the bake goes on. If what is behind changes every frame of a slide, do not mark it dirty each frame (the

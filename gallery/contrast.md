@@ -37,21 +37,21 @@ Made by tools/gallery.py.
 | vfd | white | 2 | 12.6 | 8.8 | 7.8 |
 | vfd | white | 3 | 23.6 | 16.2 | 14.0 |
 | vfd | white | 4 | 7.3 | 5.2 | 4.6 |
-| dotmatrix | blue | 1 | 9.3 | 5.4 | 9.3 |
-| dotmatrix | blue | 2 | 20.9 | 11.2 | 20.9 |
-| dotmatrix | blue | 3 | 34.2 | 17.4 | 34.2 |
-| dotmatrix | blue | 4 | 14.8 | 7.7 | 14.8 |
-| dotmatrix | green | 1 | 8.7 | 5.2 | 8.7 |
-| dotmatrix | green | 2 | 18.2 | 10.0 | 18.5 |
-| dotmatrix | green | 3 | 29.0 | 15.3 | 29.3 |
-| dotmatrix | green | 4 | 13.9 | 7.4 | 13.9 |
-| dotmatrix | amber | 1 | 7.9 | 4.7 | 7.9 |
-| dotmatrix | amber | 2 | 16.3 | 8.9 | 16.4 |
-| dotmatrix | amber | 3 | 27.0 | 14.2 | 27.1 |
-| dotmatrix | amber | 4 | 12.2 | 6.6 | 12.2 |
-| dotmatrix | red | 1 | 5.4 | 3.4 | 5.4 |
-| dotmatrix | red | 2 | 10.8 | 6.2 | 11.0 |
-| dotmatrix | red | 3 | 17.8 | 9.6 | 17.8 |
-| dotmatrix | red | 4 | 7.1 | 4.1 | 7.1 |
+| dotmatrix | blue | 1 | 6.5 | 4.4 | 9.3 |
+| dotmatrix | blue | 2 | 13.9 | 8.6 | 20.9 |
+| dotmatrix | blue | 3 | 22.3 | 13.3 | 34.2 |
+| dotmatrix | blue | 4 | 9.8 | 6.0 | 14.8 |
+| dotmatrix | green | 1 | 6.3 | 4.3 | 8.7 |
+| dotmatrix | green | 2 | 12.5 | 7.8 | 18.5 |
+| dotmatrix | green | 3 | 19.4 | 11.9 | 29.3 |
+| dotmatrix | green | 4 | 9.3 | 5.9 | 13.9 |
+| dotmatrix | amber | 1 | 5.6 | 3.9 | 7.9 |
+| dotmatrix | amber | 2 | 11.1 | 7.1 | 16.4 |
+| dotmatrix | amber | 3 | 17.9 | 11.0 | 27.1 |
+| dotmatrix | amber | 4 | 8.2 | 5.2 | 12.2 |
+| dotmatrix | red | 1 | 4.3 | 3.1 | 5.9 |
+| dotmatrix | red | 2 | 7.5 | 5.0 | 11.0 |
+| dotmatrix | red | 3 | 12.1 | 7.7 | 17.8 |
+| dotmatrix | red | 4 | 5.0 | 3.4 | 7.1 |
 
 LOW: 0

@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.4.4, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.5.0, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, 
                       pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.4.4"`.
+`brick_ui.__version__` is `"0.5.0"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -58,6 +58,15 @@ Shapes (every colour goes through the look):
 - `box(rect, edge=AMBER)`: a black box with a 2 px edge.
 - `darken()`: darkens everything drawn so far, for a box over the screen. Waiting colour pictures go into the frame
   first, behind the shade.
+- `chosen(rect, colour=AMBER, width=2, rest=None, bar=True)`: marks the chosen row, item or key; draw it before
+  what goes inside. Most looks draw an edge in `colour`, `width` px (none with 0). The dot-matrix look draws no edge
+  there (on the Brick it covered letters): with `look.mark` `"inverse"` (the default) rect is a fully lit bar
+  with the text inside in dots fully off, the bar growing to keep a dot round each line (`bar=False` for big parts
+  with pictures, which are marked bright instead); with `"bright"` text inside lights fully and the rest of the
+  screen's text stays a step dimmer. `rest`: the edge the others get (a key's `LINE` box), drawn
+  round this one too where the look draws no edge. `p.chosen((x, y, w, h), AMBER, 2, rest=LINE)`
+- `trace`: None, or a list the Painter adds `("text", rect, text)`, `("edge", rect, width)` and `("fill", rect)`
+  to as it draws (tests use it to check no edge comes within a dot of text).
 
 Pictures:
 
@@ -307,7 +316,7 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
   8; 0 for plain). `start(surface, changed)`: the first step of such a look's `finish()`: keeps the frame as drawn
   and gives the rects to redo, or `None` for a whole finish. `raw()`: the frame as last drawn, kept by such a look
   (`None` for plain).
-- `REACH`: how far past those cells a partial finish writes on the frame, in px (VFD 40, dot-matrix 8, plain 0).
+- `REACH`: how far past those cells a partial finish writes on the frame, in px (VFD 40, dot-matrix one dot, plain 0).
   `redone`: the rects the last partial finish redid (`None` after a whole finish). `written(bounds)`: where the last
   `finish()` wrote on the frame: rects (none for plain), or `None` for all of it. The Painter uses it to put a live
   picture back only where the look wrote over it.
@@ -381,11 +390,18 @@ Chips, items, cards:
 
 - `Chip(word, colour=DIM, filled=False)` (dataclass). `chip_width(p, chip)`.
 - `draw_chips(p, x, y, right, chips)`: chips (or `(word, colour, filled)` tuples) in a row up to `right`. Returns
-  how many were drawn.
+  how many were drawn. On a dot grid a filled chip is a bar a dot round its word and an outlined one is its word
+  alone (no room for an edge a dot clear of the letters).
+- `line_step(p, font, step)`: step px between lines, or on a dot grid at least the letters' height and a dot.
+- `clear_of_foot(p, y, font)`: y, moved up on a dot grid so text there ends a dot clear of the hints' rule.
 - `Item(name, colour=INK, version="", by="", chips=[], what="", link="", count="", count_word="installs",
   trend="", picture=None, faded=False, starred=False)` (dataclass).
 - `thumb(p, item, box)`: the item's picture, or its name on a dark field of its colour.
-- `item_row(p, item, y, on)`: one item as a row. Returns its height (`ROW_SHUT` 104, `ROW_OPEN` 196).
+- `item_row(p, item, y, on)`: one item as a row. Returns its height (`ROW_SHUT` 104, `ROW_OPEN` 196; taller on
+  a dot grid, see `row_heights`).
+- `row_heights(p)`: `(shut, open)` item row heights as this look draws them: `ROW_SHUT` and `ROW_OPEN`, or on a
+  dot grid taller, from the dot letters' heights (125 and 215 at 5 px), so name, maker, chips and lines are a dot
+  apart.
 - `item_rows(p, items, sel, top=TOP, bottom=BOTTOM, first=0, total=None)`: items as rows. Returns how many fit.
   For a long list pass only a window: `first` is its place in the whole list, `total` the whole size, `sel` a
   place in the whole list; the window should reach that many rows either side of `sel`.
@@ -607,9 +623,10 @@ The 5 x 7 capitals, digits and punctuation.
 - `plain(text)`: the text in letters the alphabet has (capitals, accents dropped, curly quotes made plain), or
   None if it cannot be written.
 - `width(text, scale, grid=1)`, `height(scale, grid=1)`: how big.
-- `render(text, scale, colour, grid=1)`: a surface. Pass text through `plain()` first. On a grid (dot-matrix: 4)
-  sizes from the grid up keep their size with each letter pixel on whole dots; smaller sizes use the 3 x 5
-  `DOT_GLYPHS`, one dot a pixel (16 px a letter, 20 px tall).
+- `render(text, scale, colour, grid=1)`: a surface. Pass text through `plain()` first. On a grid (dot-matrix: 5)
+  sizes 2 and 3 use the 3 x 5 `DOT_GLYPHS`, one dot a pixel (20 px a letter, 25 px tall at 5 px); sizes from
+  `SMALL_BELOW` (4) up use the 5 x 7 letters with each pixel `dots_a_pixel(scale, grid)` dots square
+  (`max(1, round(scale / grid))`: one dot at size 4, 30 px a letter and 35 px tall).
 - `GLYPHS`, `DOT_GLYPHS`, `SWAP`.
 
 ## Inside the looks
@@ -622,6 +639,10 @@ You do not call these from an app. They are listed for people working on a look.
 - `ROLES`: the house colours checked for contrast (text, dim text, accent, rule). `NEEDS`: the least each needs.
 - `TEXT_FROM`: colours this bright or brighter count as text and are kept readable.
 - `WCAG_FLARE`, `DARK_FLARE`: the room light used for contrast at the top DIMMER step and below it.
+- `mark` (a `Look` attribute): how `Painter.chosen()` marks the chosen thing, `"box"` (an edge) but in dot-matrix.
+  `marked(shown, dark)` (a `Look` method): a colour as drawn for text inside such a mark (dark: on a lit bar).
+- `partial_ok(w, h)` (a `Look` method): whether a partial finish can work on a frame this size (by default only when it is
+  whole `GRID` cells; the dot-matrix look always can, as the edge past its last dot is gap).
 
 ### brick_ui.looks.vfd
 
@@ -639,11 +660,19 @@ You do not call these from an app. They are listed for people working on a look.
 
 ### brick_ui.looks.dotmatrix
 
-- `DotMatrix(dimmer, colour)`: the dot-matrix look. Adds `bright()` (the backlight at this DIMMER step, raised to
-  keep contrast) and `dot(level, f=None)` (the colour of a dot lit this much).
+- `DotMatrix(dimmer, colour, pitch=PITCH, mark=None)`: the dot-matrix look, one dot every `pitch` px (4 or 5;
+  5 is the agreed one; not 6, whose taller letters run into each other). `mark`: `"inverse"` (the default) or `"bright"`, see `Painter.chosen()`.
+  `unlit_drawn()`: how an unlit dot is drawn (a low level per channel); a drawn 0 is off, as dark as the gaps
+  (the inverse bar's letters). Adds `pitch`, `bright()` (the backlight at this DIMMER step, raised to keep contrast),
+  `dot(level, f=None)` (the colour of a dot lit this much), `grid(size)` (dots across and down) and `area()` (the
+  px the dots cover; the rest is gap).
 - `dot_level(rgb)`: how lit the dots for a colour are, 0 to 1.
-- `dot_cover()`: how much of each pixel of one dot is dot. `dot_tile(gap=False)`, `mask_for(w, h, gap=False)`: the
-  dot mask (or the gap mask), made once.
+- `grid_size(w, h, pitch=PITCH)`: dots across and down for a screen (204 x 153 at 5 px on the Brick), each with its
+  middle pixel on the screen.
+- `dot_cover(pitch=PITCH)`: how much of each pixel of one dot is dot (a hard square, half-lit corners).
+  `dot_tile(gap=False, pitch=PITCH)`, `mask_for(w, h, gap=False, pitch=PITCH)`: the dot mask (or the gap mask),
+  made once.
 - `backlight(w, h)`: the backlight, brightest in the middle. `mid(colour)`: a colour in the middle of it.
-- Tuning constants: `PITCH` (4 px a dot), `GLOW`, `BACKLIGHT_MID`, `BACKLIGHT_EDGE`, `TEXT_MAX`, `DIM_FLOOR`,
-  `LIFT_FROM`.
+- Tuning constants: `PITCH` (5 px a dot), `PITCHES`, `DOT_SIZE` (px lit of each dot, by pitch), `CORNER`,
+  `BACKLIGHT_MID`, `BACKLIGHT_EDGE`, `TEXT_MAX` (white text 80% lit), `DIM_FLOOR` (dim text at least 60%),
+  `LIFT_FROM`, `MARKS`.

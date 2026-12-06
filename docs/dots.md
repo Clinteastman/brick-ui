@@ -21,6 +21,9 @@ dots.dot(p, x, y, colour)               # one dot
 Every call takes `colour` (default `INK`, or `FILL` for `fill`, `AMBER` for `block`), `step` (pixels between
 dots) and `r` (dot radius). Defaults: `STEP` 8 px along lines, `GRID` 10 px in a fill, `R` 2.6 px.
 
+In the dot-matrix look each of these dots is the display's own dot under it (5 px, square), not a round stamp:
+the display has no dots between its dots.
+
 ## Still shapes go in a layer
 
 Each dot is a small anti-aliased stamp, made once per size and colour and then blitted. That is quick, but a big

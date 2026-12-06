@@ -41,9 +41,9 @@ def test_vfd_counter_reads_back_1_to_5_digits(height):
 
 @pytest.mark.parametrize("size", [2, 3, 4, 5, 6, 8])
 def test_dot_matrix_text_lights_whole_dots(size):
-    """On the dot grid every 4 x 4 dot is all letter or all background: no half-lit dots (they turned small text
-    to mush), at every size, and Painter.width tells the true width."""
-    s = pygame.Surface((W, H))
+    """On the dot grid every dot is all letter or all background: no half-lit dots (they turned small text to mush),
+    at every size, and Painter.width tells the true width."""
+    s = pygame.Surface((2 * W, H))
     p = Painter(s, looks.make("dotmatrix"))
     p.fill((0, 0, 0))
     words = "SONG 2:31 GHOST 1:30"
@@ -51,7 +51,7 @@ def test_dot_matrix_text_lights_whole_dots(size):
     assert w == p.width(words, size)
     grid = looks.make("dotmatrix").snap
     lit = 0
-    for gy in range(40, 40 + 64, grid):
+    for gy in range(40, 40 + 80, grid):
         for gx in range(40, 40 + w + grid, grid):
             cell = [s.get_at((gx + dx, gy + dy))[0] > 0 for dx in range(grid) for dy in range(grid)]
             assert all(cell) or not any(cell), (size, gx, gy)
