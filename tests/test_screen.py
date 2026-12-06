@@ -1,0 +1,56 @@
+import pygame
+import pytest
+
+import gallery
+from brick_ui import Painter, looks
+from brick_ui.screen import Screen
+
+
+@pytest.fixture(scope="module")
+def gpu_screen():
+    s = Screen.open(mode="gpu", fullscreen=False)  # SDL's software renderer under the dummy driver
+    yield s
+    s.close()
+
+
+def mean_diff(a, b):
+    import numpy as np
+
+    return float(np.abs(pygame.surfarray.array3d(a).astype(int) - pygame.surfarray.array3d(b).astype(int)).mean())
+
+
+@pytest.mark.parametrize("name", looks.READY)
+def test_gpu_finish_matches_the_cpu_look(gpu_screen, name):
+    p = Painter(gpu_screen.surface, looks.make(name))
+    p.fill()
+    gallery.scene_home(p)
+    cpu = gpu_screen.surface.copy()
+    gpu_screen.compose(p)
+    q = Painter(cpu, looks.make(name))
+    q.finish()
+    assert mean_diff(gpu_screen.grab(), cpu) < 4
+
+
+def test_gpu_colour_pictures_on_top_and_look_changes(gpu_screen):
+    pic = pygame.Surface((20, 20))
+    pic.fill((200, 40, 40))
+    look = looks.make("dotmatrix")
+    p = Painter(gpu_screen.surface, look)
+    p.fill()
+    p.picture(pic, pygame.Rect(100, 100, 20, 20))
+    gpu_screen.compose(p)
+    assert gpu_screen.grab().get_at((110, 110))[:3] == (200, 40, 40)
+    first = gpu_screen.finish
+    look.set_colour("red")
+    p.fill()
+    gpu_screen.compose(p)
+    assert gpu_screen.finish is not first  # remade for the new COLOUR
+
+
+def test_software_screen_and_env_override(monkeypatch):
+    monkeypatch.setenv("BRICK_UI_RENDER", "software")
+    s = Screen.open(fullscreen=False)
+    assert s.mode == "software" and s.surface.get_size() == (1024, 768)
+    p = Painter(s.surface, looks.make("vfd"))
+    p.fill()
+    s.show(p)
