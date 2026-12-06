@@ -43,8 +43,8 @@ which: `screen.show(p, changed=[rects])`, or `p.finish(changed=[rects])` without
 Make the Painter with `Painter(surface, look, partial=True)` when the app will pass `changed=`. The rules: every
 pixel of each changed rect was drawn since the last frame, and nothing outside them. Things on
 top (`p.picture`, `warp`, `quad`, `shadow`, `keep`) are added again every frame they show (the GPU path draws them
-fresh each frame anyway). The first frame, and the first after a new look, COLOUR or DIMMER, is finished whole by
-itself from the frame as last drawn; you need not draw it all again. `tools/bench.py` has a `tape` screen that
+fresh each frame anyway). Draw the first frame, and the first after a new look, COLOUR or DIMMER, whole and pass no
+`changed=`: colours are mapped by the look as they are drawn, so a part left from before would keep the old ones. `tools/bench.py` has a `tape` screen that
 does this.
 
 A whole frame gains nothing: pass `changed=` only when a small part changed. The look redoes a margin round each

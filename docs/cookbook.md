@@ -204,8 +204,14 @@ is on top, so it is added every frame (on the GPU path it is one texture draw):
             whole = False
 ```
 
-A new DIMMER needs no whole redraw: the first frame after a new look, COLOUR or DIMMER is finished whole by
-itself from the frame as last drawn.
+After a new look, COLOUR or DIMMER, the whole frame is drawn again: colours are mapped by the look as they are drawn, so the header and
+footer drawn before would keep the old brightness. The example sets `whole = True` when the DIMMER changes:
+
+<!-- from examples/glass_shell.py -->
+```python
+                pacer.set_look(look)
+                whole = True  # colours are mapped as they are drawn: draw it all at the new DIMMER
+```
 
 Things to know:
 

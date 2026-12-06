@@ -252,7 +252,8 @@ class Look:
         the last finish: then only what they affect is redone, which costs about what plain costs when little
         changes. The app must have drawn every pixel of each changed rect since the last frame (the same contract
         as Screen.show(p, changed)); everything outside them must be left as the last finish left it. The first
-        frame, and the first after a COLOUR or DIMMER change, is finished whole from the kept frame by itself.
+        frame, and the first after a COLOUR or DIMMER change, is finished whole from the kept frame by itself;
+        the app should draw that frame whole too, as colours are mapped when drawn.
         The plain look has nothing to do either way."""
 
     # ---- for looks that rewrite the frame (VFD, dot-matrix): partial finishes

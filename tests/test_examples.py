@@ -47,3 +47,43 @@ def test_custom_look_is_readable_at_every_colour_and_step(screen):
             assert look.readable(), (colour, step, look.readability())
             look.finish(screen)  # makes the scan lines once, then only blits
             assert look.lines is not None
+
+
+@pytest.mark.parametrize("look", ["plain", "vfd", "dotmatrix"])
+def test_glass_shell_redraws_everything_after_a_dimmer_change(look, tmp_path, monkeypatch):
+    """Partial frames draw only the counter, but a new DIMMER must reach the header and footer drawn before."""
+    import pygame
+    from brick_ui import screen as screens
+
+    def run(dimmer, press):
+        shared = tmp_path / ("settings-%d-%s.json" % (dimmer, press))
+        shared.write_text('{"look": "%s", "dimmer": %d}' % (look, dimmer))
+        monkeypatch.setenv("BRICK_UI_SETTINGS", str(shared))
+        monkeypatch.setenv("BRICK_UI_FRAMES", "12")
+        monkeypatch.setenv("BRICK_UI_RENDER", "software")
+        example = load("glass_shell")
+        shown, grabbed = [0], []
+        real_show, real_close = screens.Screen.show, screens.Screen.close
+
+        def show(self, p, changed=None):
+            real_show(self, p, changed)
+            shown[0] += 1
+            if press and shown[0] == 2:  # after two frames, press Y
+                pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_y, mod=0, unicode="y"))
+                pygame.event.post(pygame.event.Event(pygame.KEYUP, key=pygame.K_y, mod=0))
+
+        def close(self):
+            grabbed.append(self.grab())
+            real_close(self)
+
+        monkeypatch.setattr(screens.Screen, "show", show)
+        monkeypatch.setattr(screens.Screen, "close", close)
+        example.main()
+        monkeypatch.undo()
+        return grabbed[0]
+
+    after = looks.next_dimmer(4)
+    pressed, fresh = run(4, True), run(after, False)
+    for part in (pygame.Rect(0, 0, 600, 90), pygame.Rect(0, 700, 1024, 68)):  # the header and the footer
+        assert pygame.image.tobytes(pressed.subsurface(part), "RGB") == pygame.image.tobytes(
+            fresh.subsurface(part), "RGB"), part

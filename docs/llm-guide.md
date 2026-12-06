@@ -71,6 +71,8 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
   and pass them: `screen.show(p, changed=[rects])` (or `p.finish(changed=[rects])`). VFD and dot-matrix then cost about what plain costs. Every
   pixel of each rect must be drawn, nothing outside them; add things on top (`p.picture`, `p.keep`) every frame they
   show. A picture on top that you redraw in place: `screen.changed(surf)`, not `screen.forget(surf)`.
+  After a new look, COLOUR or DIMMER, draw the whole frame again and pass no `changed=` (colours are mapped as
+  they are drawn).
 - **Draw with the house palette** from `brick_ui.style`: `INK` text, `DIM` second lines and help, `AMBER` the one
   accent (chosen item, titles, values that are on, warnings), `LINE` rules, `BG` black.
 - **Use the parts** (`parts.list_rows`, `parts.settings`, `parts.menu`, `parts.question`, `parts.toast`,

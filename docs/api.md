@@ -71,8 +71,8 @@ Pictures:
   then redoes only what they affect, so VFD and dot-matrix cost about what plain costs when little changes (see
   [partial frames](speed-and-battery.md#partial-frames)). The rules: every pixel of each changed rect was drawn;
   nothing outside them was; things on top (`picture`, `warp`, `quad`, `shadow`, `keep`) are added again every frame
-  they show, as on the GPU path. `None`: the whole frame was drawn. After a COLOUR or DIMMER change or a new look,
-  the frame is finished whole by itself, from the frame as last drawn.
+  they show, as on the GPU path. `None`: the whole frame was drawn. After a COLOUR or DIMMER change or a new look, draw
+  the whole frame again and pass `None`: colours are mapped by the look as they are drawn, so pixels left from before keep the old ones.
 
 A picture turned in 3D, on top of the look like colour pictures (see `brick_ui.ontop`):
 

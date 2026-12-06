@@ -68,7 +68,7 @@ def main() -> None:
                 look = display.apply(look)
                 p.look = look
                 pacer.set_look(look)
-                pacer.wake()
+                whole = True  # colours are mapped as they are drawn: draw it all at the new DIMMER
         if now - grown > 2 and radius < 140:  # the pack grew: draw the change behind, re-bake that part
             grown, radius = now, radius + 4
             b.dirty(draw_behind(behind, radius))
