@@ -21,6 +21,26 @@ time. These rules keep apps quick and the battery full.
 8. **Tell the look when the screen changes.** `pacer.wake()` does it (it calls `look.changed()`). The VFD glow is
    worked out every third frame and kept between; `changed()` makes it redo the glow on the next frame.
 
+## Partial frames
+
+When only small parts of a screen change (a tape's reels, a counter, a readout), draw only those parts and say
+which: `screen.show(p, changed=[rects])`, or `p.finish(changed=[rects])` without a `Screen`.
+
+- **CPU path**: the look redoes only what the rects affect. VFD and dot-matrix keep their layers between frames
+  (the frame as drawn, the frame through the mesh or the dot grid, the small glows) and bring them up to date under
+  each rect only; the finished pixels are rebuilt in each rect grown by the glow's reach (VFD 40 px, dot-matrix
+  8 px). It comes out exactly as finishing the whole frame would (tests check it).
+- **GPU path**: only the rects are sent. For a picture on top that you redraw in place (a true-colour reel),
+  call `screen.changed(surf)` (or `screen.changed(surf, rects)`): its own texture gets the new pixels. Do not
+  `forget()` it each frame: that makes a new texture and sends it all, about 1 ms on the Brick.
+
+Make the Painter with `Painter(surface, look, partial=True)` when the app will pass `changed=`. The rules: every
+pixel of each changed rect was drawn since the last frame, and nothing outside them. Things on
+top (`p.picture`, `warp`, `quad`, `shadow`, `keep`) are added again every frame they show (the GPU path draws them
+fresh each frame anyway). The first frame, and the first after a new look, COLOUR or DIMMER, is finished whole by
+itself from the frame as last drawn; you need not draw it all again. `tools/bench.py` has a `tape` screen that
+does this.
+
 ## The GPU path
 
 `Screen.open()` (see [api.md](api.md#brick_uiscreen)) sends each frame to the GPU once and does the look's mesh,
@@ -53,7 +73,7 @@ So on the Brick use the GPU path, and keep the Pacer: a still screen still costs
 ## Measure it yourself
 
 ```
-python tools/bench.py                       # time per look x DIMMER: a still list, the moving home screen, a playing screen
+python tools/bench.py                       # time per look x DIMMER: a still list, the moving home screen, playing, tape
 python tools/bench.py --headless            # without the display, while another app has the screen
 python tools/bench.py --power --seconds 20  # battery draw, CPU load and clock per look: idle, scrolling, animating
 python tools/bench.py --save                # keep the results as markdown in bench/

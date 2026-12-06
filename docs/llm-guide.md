@@ -67,6 +67,10 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
   `flip()`). It does the look on the GPU when there is one, about 2 to 3 times faster for VFD and dot-matrix on the
   Brick, and falls back to the CPU by itself. Draw on `screen.surface`. Load pictures with `screen.ready(surf)`, not
   `convert_alpha()` (that fails on the GPU path: there is no display mode).
+- **When only small parts move** (reels, a counter), make the Painter with `partial=True`, draw only those parts
+  and pass them: `screen.show(p, changed=[rects])` (or `p.finish(changed=[rects])`). VFD and dot-matrix then cost about what plain costs. Every
+  pixel of each rect must be drawn, nothing outside them; add things on top (`p.picture`, `p.keep`) every frame they
+  show. A picture on top that you redraw in place: `screen.changed(surf)`, not `screen.forget(surf)`.
 - **Draw with the house palette** from `brick_ui.style`: `INK` text, `DIM` second lines and help, `AMBER` the one
   accent (chosen item, titles, values that are on, warnings), `LINE` rules, `BG` black.
 - **Use the parts** (`parts.list_rows`, `parts.settings`, `parts.menu`, `parts.question`, `parts.toast`,

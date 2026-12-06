@@ -3,10 +3,13 @@
     python3 tools/bench.py [--frames 90] [--window | --headless] [--save]
     python3 tools/bench.py --power [--seconds 20] [--headless] [--save]
 
-Time: for each look and DIMMER step, three typical screens drawn frame after frame:
+Time: for each look and DIMMER step, typical screens drawn frame after frame:
 - list: a still list (the same frame drawn again; what a redraw on a button press costs),
 - home: the home screen with its moving pictures,
-- playing: a tape drawn in dots, reels turning, a time counting.
+- playing: a tape drawn in dots, reels turning, a time counting (the whole frame drawn each time),
+- tape: Tape Deck's playing screen as it draws it: the still screen once, then only two 128 px reel windows, the
+  counter and a readout, passed as changed= (only those are redone),
+- tape-colour: the same with true-colour reel windows on top, redrawn in place (screen.changed() on the GPU path).
 Gives the median and the 95th percentile (p95) of the whole frame and of the look's finish, in ms.
 
 Power (--power, on the Brick): for each look at the top step, three ways an app runs, each for --seconds:
@@ -45,10 +48,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pygame  # noqa: E402
 
-from brick_ui import Painter, dots, looks, parts, pictures  # noqa: E402
+from brick_ui import Painter, dots, looks, ontop, parts, pictures  # noqa: E402
 from brick_ui.pacer import Pacer  # noqa: E402
 from brick_ui.parts import Row  # noqa: E402
-from brick_ui.style import AMBER, DIM, INK, LEFT, TOP, H, W  # noqa: E402
+from brick_ui.style import AMBER, BG, DIM, INK, LEFT, TOP, H, W  # noqa: E402
 from gallery import TILES  # noqa: E402
 
 ROWS = [Row("Mellow Pad", "v2.1 by audiomaker", "Now"), Row("Bass Station", "v1.0", "Play"), Row("Drum Kit"),
@@ -89,7 +92,60 @@ def screen_playing(p: Painter, n: int) -> None:
     p.footer([("a", "Pause"), ("b", "Back")])
 
 
-SCREENS = {"list": screen_list, "home": screen_home, "playing": screen_playing}
+TAPE_WINDOWS = (pygame.Rect(LEFT + 116, TOP + 136, 128, 128), pygame.Rect(LEFT + 376, TOP + 136, 128, 128))
+COUNTER, READOUT = pygame.Rect(LEFT + 680, TOP + 30, 220, 56), pygame.Rect(LEFT + 680, TOP + 130, 220, 32)
+SHOWN = None  # the Screen frames are shown on, when there is one (for screen.changed())
+_WINDOWS: dict = {}
+
+
+def screen_tape(p: Painter, n: int, colour: bool = False):
+    """Tape Deck's playing screen as it draws it: a still screen drawn once, then each frame only two 128 px reel
+    windows, the counter and a readout, passed as changed. colour: the windows are true-colour pictures on top,
+    redrawn in place (on the GPU path their textures are updated with screen.changed(), not made again).
+    Returns the changed rects, or None for the first frame (all of it)."""
+    if n == 0:
+        screen_playing(p, 0)
+        for win in TAPE_WINDOWS:
+            p.rect(BG, win)
+    changed = [COUNTER, READOUT]
+    for i, win in enumerate(TAPE_WINDOWS):
+        if colour:
+            surf = _WINDOWS.get(i)
+            if surf is None:
+                surf = _WINDOWS[i] = pygame.Surface(win.size)
+            surf.fill((14, 14, 15))
+            for k in range(3):
+                a = math.radians(n * 6 * (1 if i else -1) + k * 120)
+                pygame.draw.line(surf, (230, 200, 160), (64, 64), (64 + 56 * math.cos(a), 64 + 56 * math.sin(a)), 9)
+            pygame.draw.circle(surf, (200, 60, 40), (64, 64), 18)
+            if SHOWN is not None:
+                SHOWN.changed(surf)
+            p.over.append(ontop.Picture(surf, win))
+        else:
+            p.rect(BG, win)
+            pictures.reel(p, win.centerx, win.centery, 56, n * 6 * (1 if i else -1))
+            changed.append(win)
+    p.rect(BG, COUNTER)
+    p.text(COUNTER.x, COUNTER.y, "%04d" % (n % 10000), p.big, INK)
+    p.rect(BG, READOUT)
+    s = n // 30
+    p.text(READOUT.x, READOUT.y, "%d:%02d left" % (s // 60, s % 60), p.small, DIM)
+    return None if n == 0 else changed
+
+
+def screen_tape_colour(p: Painter, n: int):
+    return screen_tape(p, n, colour=True)
+
+
+PARTIAL = (screen_tape, screen_tape_colour)  # screens that pass changed=: their Painter is made with partial=True
+
+
+def draw_partial(screen_name: str) -> bool:
+    return SCREENS[screen_name] in PARTIAL
+
+
+SCREENS = {"list": screen_list, "home": screen_home, "playing": screen_playing, "tape": screen_tape,
+           "tape-colour": screen_tape_colour}
 
 
 def p95(values) -> float:
@@ -104,19 +160,21 @@ def time_frames(screen, name: str, dimmer: int, draw, frames: int, flip: bool) -
     shown = None if isinstance(screen, pygame.Surface) else screen
     surface = screen if shown is None else shown.surface
     look = looks.make(name, dimmer)
-    p = Painter(surface, look)
+    p = Painter(surface, look, partial=draw in PARTIAL)
     t0 = time.perf_counter()
     look.prepare(surface.get_size())
     made = time.perf_counter() - t0
     whole, finish, cpu = [], [], []
+    global SHOWN
+    SHOWN = shown
     for n in range(frames + 3):
         t0, c0 = time.perf_counter(), time.process_time()
-        draw(p, n)
+        changed = draw(p, n)
         t1 = time.perf_counter()
         if shown is not None:
-            shown.show(p)
+            shown.show(p, changed)
         else:
-            p.finish()
+            p.finish(changed)
             if flip:
                 pygame.display.flip()
         t2 = time.perf_counter()
@@ -239,7 +297,9 @@ def run_capped(screen, look_name: str, screen_name: str, seconds: float, fps: fl
     """One look and screen as an app runs them, capped at fps, for seconds."""
     look = looks.make(look_name)
     shown = None if isinstance(screen, pygame.Surface) else screen
-    p = Painter(screen if shown is None else shown.surface, look)
+    global SHOWN
+    SHOWN = shown
+    p = Painter(screen if shown is None else shown.surface, look, partial=draw_partial(screen_name))
     pacer = make_pacer(look, fps, shown)
     moving = screen_name != "list"
     draw = SCREENS[screen_name]
@@ -255,13 +315,13 @@ def run_capped(screen, look_name: str, screen_name: str, seconds: float, fps: fl
         if pacer.due(moving):
             a = time.perf_counter()
             if screen_name == "list":
-                draw(p, pacer.drawn, sel)
+                changed = draw(p, pacer.drawn, sel)
             else:
-                draw(p, pacer.drawn)
+                changed = draw(p, pacer.drawn)
             if shown is not None:
-                shown.show(p)
+                shown.show(p, changed)
             else:
-                p.finish()
+                p.finish(changed)
                 if flip:
                     pygame.display.flip()
             b = time.perf_counter()

@@ -117,6 +117,9 @@ class Look:
         self.dimmer = dimmer if dimmer in DIMMER_STEPS else DIMMER_TOP
         self.preset = self.find_preset(colour)
         self._map: dict = {}
+        self._raw = None  # the frame as drawn, kept once partial finishes start (finish(s, changed))
+        self._layers_ok = False  # the look's kept layers match _raw, so a partial finish can use them
+        self._partial = False  # finish() has been given changed rects: keep every layer up to date
 
     @classmethod
     def find_preset(cls, name: str | None) -> Preset:
@@ -150,6 +153,7 @@ class Look:
         if step != self.dimmer:
             self.dimmer = step
             self._map.clear()
+            self._layers_ok = False
             self.changed()
 
     def set_colour(self, name: str) -> None:
@@ -157,6 +161,7 @@ class Look:
         if preset != self.preset:
             self.preset = preset
             self._map.clear()
+            self._layers_ok = False
             self.changed()
 
     def colour(self, colour) -> tuple:
@@ -240,5 +245,53 @@ class Look:
     def prepare(self, size) -> None:
         """Make what the look needs for a screen size (finish() does it on the first frame if not done)."""
 
-    def finish(self, s: pygame.Surface) -> None:
-        """Laid over the whole frame once it is drawn, before display.flip()."""
+    def finish(self, s: pygame.Surface, changed=None) -> None:
+        """Laid over the frame once it is drawn, before display.flip().
+
+        changed: None (the default) finishes the whole frame, which must all be drawn. Or the rects drawn since
+        the last finish: then only what they affect is redone, which costs about what plain costs when little
+        changes. The app must have drawn every pixel of each changed rect since the last frame (the same contract
+        as Screen.show(p, changed)); everything outside them must be left as the last finish left it. The first
+        frame, and the first after a COLOUR or DIMMER change, is finished whole from the kept frame by itself.
+        The plain look has nothing to do either way."""
+
+    # ---- for looks that rewrite the frame (VFD, dot-matrix): partial finishes
+
+    GRID = 0  # a partial finish works on cells this many px wide; 0: the look has no partial finish
+
+    def start(self, s: pygame.Surface, changed) -> list | None:
+        """The first step of finish(s, changed) for a look that rewrites the frame. Keeps the frame as drawn (only
+        the changed rects are copied each frame) and returns the rects to redo, or None to finish the whole frame
+        (then s holds the whole frame as drawn)."""
+        from .. import areas
+
+        if changed is None:
+            if not self._partial:
+                self._raw = None  # no partial frames: nothing kept, a whole frame costs what it did
+            elif self._raw is None or self._raw.get_size() != s.get_size():
+                self._raw = s.copy()  # one copy a frame (3.6 ms on the Brick), only once partial frames are in use
+            else:
+                self._raw.blit(s, (0, 0))
+            return None
+        self._partial = True
+        bounds = s.get_rect()
+        rects = areas.clipped(changed, bounds)
+        if self._raw is None or self._raw.get_size() != s.get_size():
+            self._raw = s.copy()  # the first frame: all of it must be as drawn
+            self._layers_ok = False
+            return None
+        if any(r == bounds for r in rects):  # all of it drawn again
+            self._raw.blit(s, (0, 0))
+            return None
+        for r in rects:
+            self._raw.blit(s, r, r)
+        w, h = s.get_size()
+        if not self._layers_ok or not self.GRID or w % self.GRID or h % self.GRID:
+            s.blit(self._raw, (0, 0))  # what is outside the rects was finished: back to as drawn
+            return None
+        return rects
+
+    def raw(self) -> pygame.Surface | None:
+        """The frame as last drawn, kept by a look that rewrites the frame (None for plain, or before the first
+        finish)."""
+        return self._raw if self.GRID else None

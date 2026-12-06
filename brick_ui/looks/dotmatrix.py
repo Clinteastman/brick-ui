@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import pygame
 
+from .. import areas
 from .base import DIMMER_TOP, NEEDS, READABLE, ROLES, Look, Preset, blend_fill, contrast
 
 PITCH = 4  # screen px per dot
@@ -131,6 +132,9 @@ class DotMatrix(Look):
         self.back = None
         self._bright = (None, 1.0)
         self._gap = (None, None)
+        # kept between frames for partial finishes: the dot grid as drawn (grey), its glow (half size, in the
+        # glow colour) and the dots in their finished colours
+        self._dots = self._glow = self._lit = None
 
     def map_colour(self, rgb: tuple) -> tuple:
         v = round(255 * dot_level(rgb))
@@ -174,35 +178,76 @@ class DotMatrix(Look):
         self.mask = mask_for(w, h)
         self.gaps = mask_for(w, h, gap=True)
         self.back = backlight(w // PITCH, h // PITCH)
+        self._layers_ok = False
         self._size = (w, h)
 
-    def finish(self, s: pygame.Surface) -> None:
+    GRID = 2 * PITCH  # a partial finish works on 8 px cells: one glow pixel, 2 x 2 dots
+
+    def finish(self, s: pygame.Surface, changed=None) -> None:
+        """The dots coloured, the glow and backlight, grown back by nearest pixels, the mask and the gaps. With
+        changed (see Look.finish), only the dots those rects touch, and the ones their glow reaches, are
+        redone."""
         w, h = s.get_size()
         if self._size != (w, h):
             self.prepare((w, h))
+        rects = self.start(s, changed)
         dw, dh = w // PITCH, h // PITCH
-        dots = pygame.transform.smoothscale(pygame.transform.scale(s, (w // 2, h // 2)), (dw, dh))
-        glow = pygame.transform.smoothscale(dots, (dw // 2, dh // 2))
-        lit, unlit = mid(self.preset.lit), mid(self.preset.unlit)
-        blend_fill(glow, tuple(round(c * GLOW) for c in lit), pygame.BLEND_MULT)
-        f = self.bright()
-        blend_fill(dots, tuple(max(0, c - u) for c, u in zip(lit, unlit)), pygame.BLEND_MULT)
-        blend_fill(dots, unlit, pygame.BLEND_ADD)
-        from .vfd import grow
+        if rects is None:
+            self._dots = pygame.transform.smoothscale(pygame.transform.scale(s, (w // 2, h // 2)), (dw, dh))
+            self._glow = pygame.transform.smoothscale(self._dots, (dw // 2, dh // 2))
+            blend_fill(self._glow, self._glow_colour(), pygame.BLEND_MULT)
+            self._lit = self._coloured(pygame.Rect(0, 0, dw, dh))
+            self._layers_ok = True
+            self._show(s, pygame.Rect(0, 0, dw, dh), whole=True)
+            return
+        bounds = s.get_rect()
+        cells = areas.merge((areas.aligned(r, self.GRID, bounds) for r in rects), tight=True)
+        for a in cells:
+            d = areas.scaled(a, PITCH)
+            half = pygame.transform.scale(self._raw.subsurface(a), (a.w // 2, a.h // 2))
+            pygame.transform.smoothscale(half, d.size, self._dots.subsurface(d))
+            g = areas.scaled(a, self.GRID)
+            pygame.transform.smoothscale(self._dots.subsurface(d), g.size, self._glow.subsurface(g))
+            blend_fill(self._glow, self._glow_colour(), pygame.BLEND_MULT, g)
+        grid = self._dots.get_rect()
+        for d in areas.merge((areas.grown(areas.scaled(a, PITCH), 2, grid) for a in cells), tight=True):
+            self._lit.blit(self._coloured(d), d)
+            self._show(s, d)
 
-        grow(dots, glow, 2)  # after the colour, so the brightest dots go past lit
-        dots.blit(self.back, (0, 0), special_flags=pygame.BLEND_MULT)
+    def _glow_colour(self) -> tuple:
+        return tuple(round(c * GLOW) for c in mid(self.preset.lit))
+
+    def _coloured(self, d: pygame.Rect) -> pygame.Surface:
+        """Dots d (in dots) in their colours: unlit to lit, the glow grown onto them (after the colour, so the
+        brightest dots go past lit), the backlight and the DIMMER."""
+        lit, unlit = mid(self.preset.lit), mid(self.preset.unlit)
+        out = self._dots.subsurface(d).copy()
+        blend_fill(out, tuple(max(0, c - u) for c, u in zip(lit, unlit)), pygame.BLEND_MULT)
+        blend_fill(out, unlit, pygame.BLEND_ADD)
+        out.blit(areas.up(self._glow, 2, 0, d), (0, 0), special_flags=pygame.BLEND_ADD)
+        out.blit(self.back, (0, 0), d, special_flags=pygame.BLEND_MULT)
+        f = self.bright()
         if f < 1.0:
             v = round(255 * f)
-            blend_fill(dots, (v, v, v), pygame.BLEND_MULT)
-        pygame.transform.scale(dots, (w, h), s)
-        gap = tuple(round(c * f) for c in self.preset.gap)
+            blend_fill(out, (v, v, v), pygame.BLEND_MULT)
+        return out
+
+    def _show(self, s: pygame.Surface, d: pygame.Rect, whole: bool = False) -> None:
+        """The finished pixels of dots d: grown by nearest pixels, times the dot mask, plus the gaps. whole: all of
+        s (a size that is not whole dots is still covered to its edge)."""
+        g = pygame.Rect(d.x * PITCH, d.y * PITCH, d.w * PITCH, d.h * PITCH)
+        if whole:
+            g = s.get_rect()
+            pygame.transform.scale(self._lit, g.size, s)
+        else:
+            s.blit(pygame.transform.scale(self._lit.subsurface(d), g.size), g)
+        gap = tuple(round(c * self.bright()) for c in self.preset.gap)
         if any(gap):
             # dots x cover + gap colour x (1 - cover) is an alpha blend of the gap colour, alpha 1 - cover: one
             # pass over the frame instead of two (on the Brick 10 ms against 7.5 + 6 for multiply and add)
-            s.blit(self._gap_layer(gap), (0, 0))
+            s.blit(self._gap_layer(gap), g, g)
         else:
-            s.blit(self.mask, (0, 0), special_flags=pygame.BLEND_MULT)
+            s.blit(self.mask, g, g, special_flags=pygame.BLEND_MULT)
 
     def _gap_layer(self, gap) -> pygame.Surface:
         """The gap colour with alpha = how much of each pixel is gap, full size, to blend over the dots; made once
