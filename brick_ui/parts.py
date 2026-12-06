@@ -325,7 +325,7 @@ def item_row(p: Painter, item: Item, y: int, on: bool) -> int:
     lay = _row_layout(p, y) if grid else None
     h = (lay["open"] if on else lay["shut"]) if grid else ROW_OPEN if on else ROW_SHUT
     if on:
-        p.chosen((LEFT - 6, y, RIGHT - LEFT + 12, h - 8), AMBER, 2, bar=False)
+        p.chosen((LEFT - 6, y, RIGHT - LEFT + 12, h if grid else h - 8), AMBER, 2, bar=False)  # a dot clear of the link
     thumb(p, item, pygame.Rect(LEFT + 4, y + 6, THUMB_W, THUMB_H))
     sx = LEFT + THUMB_W + 18
     p.rect(item.colour, (sx, y + 6, 4, THUMB_H))

@@ -44,7 +44,8 @@
   at 5 px dots): the chips no longer cover the maker line's last dots, and the count, its word and the trend on
   the right stay a dot apart.
 - The step trail's underline sits a dot under the dot letters (it covered their last row).
-- A chosen card in dot-matrix has its edge lit in its colour, so it shows even when its name is already fully lit.
+- A chosen card or item row in dot-matrix has its edge lit in its colour (a dot clear of its text), so it shows
+  even when its name is already fully lit.
 - `Painter.box()` ends the chosen mark of a row it covers, so a toast's lines over the chosen row are not drawn
   as the inverse bar's (off) letters.
 - The keyboard's long input keeps as much of its end as fits (dot letters are wider; the cursor was cut off).

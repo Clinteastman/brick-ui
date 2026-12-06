@@ -235,7 +235,8 @@ def test_a_box_over_the_chosen_row_ends_its_mark():
     p.fill()
     p.trace = []
     parts.settings(p, [("Name %d" % i, "On", "What it does.") for i in range(8)], 0)
-    box = parts.toast(p, "Saved the firmware to the Brick and the FM-1, checked it twice over, and kept a copy of the old one.")
+    box = parts.toast(p, "Saved the firmware to the Brick and the FM-1, checked it twice over, and kept a copy of "
+                         "the old one.")
     assert not any(m[0].colliderect(box) for m in p._marks)
     lines = [r for kind, r, *rest in p.trace if kind == "text" and box.contains(r)]
     assert len(lines) >= 3
@@ -310,3 +311,32 @@ def test_a_chosen_card_shows_even_with_nothing_to_light(mark):
         return pygame.image.tobytes(s, "RGB")
 
     assert frame(0) != frame(1)
+
+
+@pytest.mark.parametrize("look", ["plain", "vfd", "dotmatrix"])
+@pytest.mark.parametrize("step", [0, 1, 2])
+def test_the_step_trail_has_a_mark_between_steps_only(look, step):
+    p = Painter(pygame.Surface((W, H)), looks.make(look))
+    p.trace = []
+    p.header("Installing", step=step)
+    assert [t for kind, r, *rest in p.trace if kind == "text" for t in rest].count(">") == 2
+
+
+@pytest.mark.parametrize("mark", dm.MARKS)
+def test_a_chosen_item_row_shows_even_with_nothing_to_light(mark):
+    from brick_ui import parts
+    from brick_ui.parts import Item
+    from brick_ui.style import BLUE
+
+    def frame(sel):
+        s = pygame.Surface((W, H))
+        p = Painter(s, dm.DotMatrix(mark=mark))
+        p.fill()
+        parts.item_rows(p, [Item("One", colour=BLUE), Item("Two", colour=BLUE)], sel)
+        p.finish()
+        return s
+
+    a, b = frame(0), frame(1)
+    # the first row, shut in b: its own area differs once it is chosen in a
+    top = pygame.Rect(0, 96, W, 104)
+    assert pygame.image.tobytes(a.subsurface(top), "RGB") != pygame.image.tobytes(b.subsurface(top), "RGB")
