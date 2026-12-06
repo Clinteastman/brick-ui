@@ -183,28 +183,6 @@ def scene_display(p: Painter) -> None:
     p.footer([("dpad", "Change"), ("b", "Back")])
 
 
-def scene_dots(p: Painter) -> None:
-    """A cassette drawn in dots inside a normal screen, a picture as dots, and a colour picture on top."""
-    p.header("Now playing", right="Side A")
-    body = pygame.Rect(LEFT + 10, TOP + 10, 600, 380)
-    dots.fill(p, body.inflate(-16, -16), inside=lambda x, y: all(abs(x - cx) > 60 or abs(y - 260) > 60
-                                                                   for cx in (body.x + 170, body.x + 430)))
-    dots.round_rect(p, body, 30)
-    for cx in (body.x + 170, body.x + 430):
-        dots.ring(p, cx, body.y + 190, 56)
-        dots.ring(p, cx, body.y + 190, 14, DIM, 7)
-    dots.block(p, body.right - 110, body.y + 40, ["01100110", "11111111", "11111111", "01111110", "00111100",
-                                                    "00011000"])
-    p.text(body.x + 40, body.y + 300, "Song number 2", p.big, INK)
-    face = sample_picture(GREEN)
-    dots.picture(p, face, (700, TOP + 10, 280, 180))
-    dots.picture(p, face, (700, TOP + 210, 280, 180), bits=1)
-    p.picture(sample_picture(RED), pygame.Rect(700, TOP + 410, 120, 120))
-    p.text(840, TOP + 450, "colour picture", p.small, DIM)
-    p.text(840, TOP + 476, "on top", p.small, DIM)
-    p.footer([("a", "Pause"), ("b", "Back")])
-
-
 def scene_readouts(p: Painter) -> None:
     """Big numbers of 1 to 5 digits at three heights (a 7-segment counter in VFD), and text at sizes 2, 3, 4, 5
     and 8 (on whole dots in dot-matrix)."""
@@ -269,7 +247,7 @@ def scene_glass(p: Painter) -> None:
 SCENES = {"home": scene_home, "list": scene_list, "settings": scene_settings, "display": scene_display,
           "menu": scene_menu, "question": scene_question, "toast": scene_toast, "items": scene_items,
           "cards": scene_cards, "keyboard": scene_keyboard, "confirm": scene_confirm, "work": scene_work,
-          "pictures": scene_pictures, "dots": scene_dots, "readouts": scene_readouts,
+          "pictures": scene_pictures, "readouts": scene_readouts,
           "glass": scene_glass}
 SHEET_COLS = 4
 

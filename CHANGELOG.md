@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The now-playing screen is gone from the gallery, the docs and `llms.txt`, with `examples/playing_screen.py`
+  and its cookbook recipe: no app used it. `tools/bench.py` still draws it as the `playing` load, so old numbers
+  still compare.
+
 ## 0.6.0 (December 2026)
 
 - **Native core** (`brick_ui.native`, [docs/native.md](docs/native.md)): the looks' pixel work in C, one small

@@ -30,7 +30,7 @@ These pages describe brick-ui 0.6.0. Start with the [main README](../README.md) 
 - [native.md](native.md): the native core, the looks' pixel work in C: which path is in use, the libraries, building for other hardware.
 - [vendoring.md](vendoring.md): keeping a pinned copy of brick-ui in your app.
 - [design-rules.md](design-rules.md): the rules every look and every screen keeps.
-- [cookbook.md](cookbook.md): worked recipes: a list, settings, a playing screen, a clear shell with partial frames, a screen streamed live, a new look.
+- [cookbook.md](cookbook.md): worked recipes: a list, settings, a clear shell with partial frames, a screen streamed live, a new look.
 - [api.md](api.md): every public function and class.
 - [llm-guide.md](llm-guide.md): one page for a language model writing a brick-ui app.
 

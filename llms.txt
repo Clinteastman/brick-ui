@@ -9,7 +9,7 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [LLM guide](docs/llm-guide.md): one read with the API, conventions, do's and don'ts, and a full worked app
 - [README](README.md): what it is, hardware, quick start, install, vendoring
 - [API reference](docs/api.md): every public function and class, with arguments and short examples
-- [Cookbook](docs/cookbook.md): a list screen, a settings screen, a playing screen, a clear shell with partial frames, a screen streamed live, a new look, a new COLOUR preset
+- [Cookbook](docs/cookbook.md): a list screen, a settings screen, a clear shell with partial frames, a screen streamed live, a new look, a new COLOUR preset
 
 ## Features
 
@@ -32,7 +32,6 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [hello.py](examples/hello.py): the smallest app
 - [list_app.py](examples/list_app.py): a list with paging, detail, question and toast
 - [settings_screen.py](examples/settings_screen.py): the shared LOOK, COLOUR and DIMMER rows
-- [playing_screen.py](examples/playing_screen.py): dots, turning reels, a counter, a colour picture, the Pacer
 - [custom_look.py](examples/custom_look.py): a new look
 - [glass_shell.py](examples/glass_shell.py): a clear shell over a background, `Screen`, partial frames
 - [live_screen.py](examples/live_screen.py): a 240 x 240 screen streamed live, shown 3 times as big, `LivePicture`

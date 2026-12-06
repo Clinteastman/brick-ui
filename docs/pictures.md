@@ -25,8 +25,6 @@ What happens:
 - `p.finish()` lays the look over the frame, then puts the picture on top in its true colours.
 - The DIMMER still dims it, as a backlight would.
 
-![A colour picture on top of the VFD look](../gallery/vfd/dots.png)
-
 ### As part of the display: `in_look=True`
 
 ```python

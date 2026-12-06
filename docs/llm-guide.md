@@ -282,6 +282,6 @@ if __name__ == "__main__":
 ```
 
 More: [`examples/settings_screen.py`](../examples/settings_screen.py),
-[`examples/playing_screen.py`](../examples/playing_screen.py), [`examples/custom_look.py`](../examples/custom_look.py),
+[`examples/custom_look.py`](../examples/custom_look.py),
 [`examples/glass_shell.py`](../examples/glass_shell.py) (glass, `Screen` and partial frames) and
 [cookbook.md](cookbook.md).

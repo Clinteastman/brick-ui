@@ -104,50 +104,6 @@ app only" rows, then a setting of the app's own.
 The look changes on the very next frame in this app. Other apps show it when they next read the file (when they start, or after `display.reload()`). Keep your own
 settings (here "Sounds") in your app's own file, not the shared one.
 
-## A playing screen
-
-From [`examples/playing_screen.py`](../examples/playing_screen.py): a cassette in dots with turning reels, a time
-counter, and a colour picture on top. It moves only while playing, at 24 frames a second.
-
-The Pacer is told the rate, and whether it is moving:
-
-<!-- from examples/playing_screen.py -->
-```python
-    pacer = Pacer(look, fps=FPS_REELS)
-```
-
-<!-- from examples/playing_screen.py -->
-```python
-        pairs = [pair for event in pacer.events(moving=playing) for pair in keys.feed(event, now)]
-```
-
-The still parts of the cassette are drawn once into a layer, and made again only when the look changes. The reels
-are drawn each frame on top. The counter uses `big_number()`, so it is a 7-segment counter in the VFD look and thin
-lines in the others. The cover keeps its true colours:
-
-<!-- from examples/playing_screen.py -->
-```python
-            if layer_for != (look.name, look.dimmer, look.preset.name):  # the layer is in the look's colours
-                layer = dots.layer(BODY.size, look, draw_cassette)
-                layer_for = (look.name, look.dimmer, look.preset.name)
-            p.header("Now playing", right="Side A")
-            p.s.blit(layer, BODY.topleft)
-            turn = played * 90  # degrees
-            for cx in HUBS:
-                x, y = BODY.x + cx, BODY.y + 190
-                dots.ring(p, x, y, 56)
-                for spoke in range(3):
-                    a = math.radians(turn + spoke * 120)
-                    dots.line(p, (x + 14 * math.cos(a), y + 14 * math.sin(a)),
-                              (x + 44 * math.cos(a), y + 44 * math.sin(a)), AMBER)
-            p.text(BODY.x + 40, BODY.bottom - 70, "Song number 2", p.big, INK)
-            seconds = int(played)
-            pictures.big_number(p, RIGHT, TOP + 20, "%02d%02d" % (seconds // 60 % 100, seconds % 60), 84, GREEN,
-                                right=True)
-            p.text(RIGHT, TOP + 116, "MIN SEC", p.small, DIM, right=True)
-            p.picture(cover, pygame.Rect(RIGHT - 240, TOP + 180, 240, 240))  # true colours, on top of the look
-```
-
 ## A clear shell over a background, with partial frames
 
 From [`examples/glass_shell.py`](../examples/glass_shell.py): what is behind a clear plastic shell, bent by it,
