@@ -123,6 +123,35 @@ def test_frames_of_very_different_lengths_still_land_two_vsyncs_apart(works, rea
     assert set(gaps) == {2}, gaps[:20]
 
 
+class QueuingScreen(FakeScreen):
+    """A present() that returns at once (the driver queues the frame), as the Brick's often does with ES paused:
+    the frame still shows at a vsync, but shown_at is not that vsync."""
+
+    def show(self, ready):
+        ready = max(ready, self.hold_until or 0.0)
+        self.ready_at = ready
+        self.shown_at = ready + 0.0005
+        return math.ceil(ready * self.real + 1e-9) / self.real
+
+
+@pytest.mark.parametrize("work_ms", [3, 12, 20])
+def test_a_present_that_does_not_wait_never_raises_the_rate(work_ms):
+    now = [0.0]
+    screen = QueuingScreen(60.0)
+    pacer = Pacer(fps=30, clock=lambda: now[0], screen=screen)
+    starts = []
+    while len(starts) < 120:
+        if pacer.due(moving=True):
+            starts.append(now[0])
+            screen.show(now[0] + work_ms / 1000)
+            now[0] = screen.shown_at
+        else:
+            now[0] += max(pacer.timeout(moving=True), 1e-4)
+    gaps = [b - a for a, b in zip(starts[5:], starts[6:])]
+    assert min(gaps) >= 1 / 30 - 0.0016, min(gaps)  # never more than 1.5 ms early
+    assert (len(gaps)) / (starts[-1] - starts[5]) <= 30 * 1.011  # and no more than 1% over the cap on average
+
+
 def test_frame_rate_is_one_constant(monkeypatch):
     from brick_ui import style
 

@@ -47,6 +47,8 @@ class Pacer:
         self.drawn = 0
         self._seen = None  # the last vsync seen from the screen
         self._vsync = None  # the time of the last vsync a frame was shown at, when present() said so
+        self._started = None  # when the last moving frame was started
+        self._budget = None  # the earliest the next moving frame may start by the long-run rate (see _floor)
 
     def synced(self) -> bool:
         """Whether frames are paced to the screen's vsync (a Screen on the GPU path)."""
@@ -74,10 +76,20 @@ class Pacer:
         if 0.0003 < waited < 2 * period:
             # present() waited, so it returned at a vsync: start the next frame now, with the most time before its
             # slot, and hold its present() until just after the vsync before that slot (see _hold)
+            # but never sooner than a whole interval after the last start: a present() that returns before the
+            # vsync (a driver that queues the frame, as the Brick's often does) must not raise the rate
             self._vsync = shown
-            self.next = min(self.next, shown)
+            self.next = max(min(self.next, shown), self._floor())
         else:
             self._vsync = None  # no vsync seen: the timer runs on as it is
+
+    def _floor(self) -> float:
+        """The earliest the next moving frame may start when going by the vsync: at most 1.5 ms before a whole
+        interval after the last start (a panel a little faster than it says still gets every second vsync), and
+        on average no more than 1% over the cap, with no saved-up burst after a slow frame."""
+        if self._started is None:
+            return -math.inf
+        return max(self._started + self.interval() - 0.0015, self._budget)
 
     def _hold(self, moving: bool) -> None:
         """Tell the screen the earliest time this frame may be presented: just after the vsync before its slot,
@@ -110,6 +122,13 @@ class Pacer:
             step = self.interval()
             self.next = self.next + step if moving and self.next + step > now else now + step  # no catch-up
             self._hold(moving)
+            if moving:
+                period = self.interval()
+                base = now if self._budget is None else max(self._budget, now - 0.0015)  # 1.5 ms credit at most
+                self._budget = base + 0.99 * period
+                self._started = now
+            else:
+                self._started = self._budget = None
             self.drawn += 1
             return True
         return False
