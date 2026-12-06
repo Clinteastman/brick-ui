@@ -416,9 +416,9 @@ def run_capped(screen, look_name: str, screen_name: str, seconds: float, fps: fl
         if pacer.due(moving):
             a = time.perf_counter()
             if screen_name == "list":
-                changed = draw(p, pacer.drawn, sel)
+                changed = draw(p, pacer.drawn - 1, sel)
             else:
-                changed = draw(p, pacer.drawn)
+                changed = draw(p, pacer.drawn - 1)  # from frame 0: due() has counted this one already
             if shown is not None:
                 shown.show(p, changed)
             else:
