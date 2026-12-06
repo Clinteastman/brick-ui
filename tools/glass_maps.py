@@ -90,7 +90,15 @@ def frost_map(thickness, start: float = 180.0, stipple: float = 0.5, cell: int =
     most) that vary it by stipple (0..1)."""
     import numpy as np
 
-    ramp = frost_ramp(thickness, start)
+    return textured(frost_ramp(thickness, start), stipple, cell)
+
+
+def textured(ramp, stipple: float = 0.5, cell: int = 5):
+    """ramp (2-D, 0..1: where and how much frost, for example a shell's own frost map / 255) times a grid of square
+    dimples cell pixels apart, lighter at their edges, varying it by stipple (0..1). Returns uint8."""
+    import numpy as np
+
+    ramp = np.asarray(ramp, np.float64)
     h, w = ramp.shape
     yy, xx = np.mgrid[0:h, 0:w]
     u = np.abs((xx % cell) + 0.5 - cell / 2) / (cell / 2)  # 0 in a dimple's middle, 1 at its edge

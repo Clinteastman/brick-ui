@@ -305,5 +305,7 @@ def test_glass_maps_bend_by_thickness_frost_and_dimples():
     assert s[5, 10, 0] == 128 and s[5, 30, 0] > 128  # thin: no bend; thick: bent
     f = glass_maps.frost_map(thick, start=180)
     assert f[:, :20].max() == 0 and f[:, 24:].min() > 0
+    tx = glass_maps.textured(np.full((10, 10), 1.0), stipple=0.5, cell=5)
+    assert tx.max() > tx.min() > 0  # the dimples vary it, and never take it away
     dx, dy = glass_maps.dimples(np.ones((10, 10)), cell=5, depth=2)
     assert dx[0, 0] > 0 and dx[0, 4] < 0 and abs(dx).max() <= 2

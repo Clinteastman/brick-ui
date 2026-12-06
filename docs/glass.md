@@ -91,7 +91,8 @@ bottom lip. There the view is blurred by about `frost_blur` pixels and hazed tow
 x the map. What is behind scatters and is only half readable, instead of just moving. The texture can be in the
 map: `tools/glass_maps.py --frost` writes one from the thickness (past `--frost-from`) with a grid of square dimples
 `--cell` pixels apart. `--dimple n` also makes each dimple a small lens in the shift map, moving the view up to n
-pixels.
+pixels. With a frost map of your own (where each part is frosted, and how much), `glass_maps.textured(map / 255)`
+adds the same dimple grid to it, and `glass_maps.dimples(map / 255)` the same lenses.
 
 `sheen=` (greyscale) is light reflected off the face, added as `sheen_colour` x `sheen_amount` x the map.
 `glass.bands(size, angle=-30, width=60, gap=140, soft=0.5)` makes soft diagonal bands for it.
