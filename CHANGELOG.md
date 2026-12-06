@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `parts.settings(..., bottom=)`: where the rows must end, for an app that draws something under them (Tape
+  Deck's mini bar). On a dot grid, rows that do not all fit above it with their help show only the chosen row's.
+
 ## 0.5.2 (December 2026)
 
 - The shared settings help lines fit in dot-matrix (they ran off the right edge at 5 px dots): shorter LOOK and

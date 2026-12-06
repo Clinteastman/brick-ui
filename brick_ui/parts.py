@@ -133,17 +133,18 @@ def list_rows(p: Painter, rows: list[Row], sel: int, top: int = TOP, bottom: int
 OFF_WORDS = ("Off", "Open", "Never", "off", "")
 
 
-def settings(p: Painter, rows, cursor: int, top: int = TOP) -> None:
+def settings(p: Painter, rows, cursor: int, top: int = TOP, bottom: int = BOTTOM) -> None:
     """Settings rows (tape deck): name in size 4 (amber when chosen, ">" before it), the value right-aligned in
     size 4 (amber when on, DIM for Off/Never/Open), one line of help in size 2 DIM under it. rows: (name, value,
-    what it does)."""
+    what it does). bottom: where the rows must end, if the app draws something under them (on a dot grid, rows
+    that do not all fit with their help show only the chosen row's)."""
     step = setting_step(len(rows))
     n = p.look.snap
     helps = True  # every row shows its help line
     if n > 1:  # on a dot grid: from the letters' real heights, a dot between name and help and round the chosen bar
         big, small = p.letters(p.big).get_height(), p.letters(p.small).get_height()
         full = -(-(big + small + 3 * n) // n) * n
-        if len(rows) * full <= BOTTOM - top:
+        if len(rows) * full <= bottom - top:
             step = max(step, full)
         else:  # no room for every help line (bigger dots): only the chosen row shows its help
             step, helps = big + 2 * n, False

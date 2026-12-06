@@ -341,3 +341,16 @@ def test_keyboard_long_input_fits_the_screen(look):
     draw_keyboard(p, KeyboardState("x" * 40, max_text=60))
     (rect, text), = [(r, t) for kind, r, *rest in p.trace if kind == "text" for t in rest if t.endswith("x_")]
     assert text.startswith("...") and text.endswith("x_") and rect.right <= RIGHT, (text, rect)
+
+
+@pytest.mark.parametrize("look", ["plain", "dotmatrix"])
+def test_settings_rows_end_above_bottom(screen, look):
+    """An app with something under its settings rows (Tape Deck's mini bar at 644) passes bottom=; eight rows
+    in dot-matrix then show only the chosen row's help, and nothing is drawn past it."""
+    rows = [("Row %d" % i, "On", "What row %d does." % i) for i in range(8)]
+    for cursor in (0, 7):
+        p = Painter(screen, looks.make(look))
+        p.trace = []
+        parts.settings(p, rows, cursor, bottom=636)
+        texts = [r for kind, r, *_ in p.trace if kind == "text"]
+        assert len(texts) >= 16 and max(r.bottom for r in texts) <= 636
