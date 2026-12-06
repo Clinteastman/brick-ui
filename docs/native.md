@@ -9,10 +9,10 @@ come next, each in its own release.
 
 ## What you get
 
-On the Brick (software path, 1024 x 768, one core) the VFD finish of a whole frame takes about 20 ms instead of
-34 ms: two passes over the frame instead of about eight pygame ones. At the 30 fps cap a VFD screen then holds 30
-frames a second (it managed 22.5 before) and uses about a third less CPU a frame. Numbers:
-[speed-and-battery.md](speed-and-battery.md#the-native-core).
+On the Brick (software path, 1024 x 768, one thread) the VFD finish of a whole frame takes 23 to 24 ms instead of
+33 to 40 ms: two passes over the frame instead of about eight pygame ones. At the 30 fps cap every VFD screen uses
+less CPU than in pure Python (home 80% instead of 90 to 95%, tape 35% instead of 54%), and the moving screens run
+evenly at 30 frames a second. Numbers: [speed-and-battery.md](speed-and-battery.md#the-native-core).
 
 The GPU path does the looks on the GPU already, so the native core changes nothing there.
 

@@ -155,6 +155,25 @@ the machine is shipped. Today: the VFD finish. Measured on the Brick (study buil
   reading and writing the frame twice instead of about eight times.
 - The GPU path gains nothing here: it does the looks on the GPU.
 
+As an app runs (0.6.0 on the Brick, 6 Dec 2026, `tools/bench.py --capped --headless --fps 30 --seconds 6`,
+software path, EmulationStation running, 51 to 63 C). CPU is this process's CPU time over wall time; two runs each:
+
+| VFD screen | CPU, C | CPU, pure Python | Spacing ms, C | Spacing ms, pure Python |
+|---|---|---|---|---|
+| list (still) | 35 to 40% | 45 to 46% | 110 | 111 |
+| home (moving picture) | 80 to 81% | 90 to 95% | 33.4 | 25.9 to 27.8 |
+| playing | 79% | 89 to 92% | 33.4 | 25.3 to 25.4 |
+| tape | 35 to 36% | 53 to 54% | 33.3 | 33.3 |
+| tape, colour | 25 to 27% | 34 to 35% | 33.3 | 33.3 |
+| auto, idle | 33 to 34% | 35 to 37% | 33.4 | 33.3 |
+| auto, scrolling | 84 to 85% | 95 to 96% | 31.5 to 31.7 | 29.4 to 31.1 |
+| auto, shifting | 86 to 88% | 98 to 99% | 33.2 to 33.3 | 27.3 to 27.6 |
+| auto, progress bar | 57 to 59% | 62% | 32.8 to 33.5 | 33.2 to 33.3 |
+
+- Every VFD screen uses less CPU with C, and the moving ones now run evenly at 30 frames a second, 33 ms apart (in
+  pure Python they run unevenly: 25 to 28 ms apart, with 95th-percentile gaps of 48 to 53 ms).
+- A whole finish alone: pygame 33 to 40 ms, C on one thread 23 to 24 ms, on two threads 15 ms.
+
 ## The GPU path
 
 `Screen.open()` (see [api.md](api.md#brick_uiscreen)) sends each frame to the GPU once and does the look's mesh,
