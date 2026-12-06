@@ -116,12 +116,12 @@ def list_rows(p: Painter, rows: list[Row], sel: int, top: int = TOP, bottom: int
     for i in range(first, last):
         row, on = rows[i], i == sel
         room = right_edge - LEFT - 34
+        if on:  # the mark first: in dot-matrix it is a bar that would cover what was drawn before it
+            p.chosen((LEFT - 10, y + 4, right_edge - LEFT + 20, (BIG_ROW if row.sub else ROW) - 4), AMBER, 0)
+            p.text(LEFT, y + 12, ">", p.body, AMBER)
         if row.right:
             room -= p.text(right_edge, y + 15, row.right, p.small, AMBER if on else row.right_colour,
                            right=True) + 20
-        if on:
-            p.chosen((LEFT - 10, y + 4, right_edge - LEFT + 20, (BIG_ROW if row.sub else ROW) - 4), AMBER, 0)
-            p.text(LEFT, y + 12, ">", p.body, AMBER)
         p.text(LEFT + 34, y + 12, p.fit(row.label, room), p.body, AMBER if on else row.colour)
         if on and row.sub:
             p.text(LEFT + 34, y + 44, p.fit(row.sub, right_edge - LEFT - 34, p.small), p.small, DIM)

@@ -113,3 +113,19 @@ def test_other_looks_keep_the_edge():
 def test_only_the_agreed_marks():
     with pytest.raises(ValueError):
         dm.DotMatrix(mark="box")
+
+
+@pytest.mark.parametrize("mark", dm.MARKS)
+def test_the_chosen_rows_right_hand_tag_stays_on_the_bar(mark):
+    from brick_ui import parts
+    from brick_ui.parts import Row
+
+    p = Painter(pygame.Surface((W, H)), dm.DotMatrix(mark=mark))
+    p.trace = []
+    p.fill()
+    parts.list_rows(p, [Row("One"), Row("Two", right="Open")], 1)
+    trace = p.trace
+    tag = [r for kind, r, *rest in trace if kind == "text" and rest[0] == "Open"][0]
+    fills_after = [r for kind, r, *rest in trace[trace.index(("text", tag, "Open")) + 1:] if kind == "fill"]
+    assert not [r for r in fills_after if r.colliderect(tag)]  # nothing covers it once drawn
+    assert any(tag.colliderect(r) for r, _dark in p._marks)  # inside the mark: it gets the mark's text
