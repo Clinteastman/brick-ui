@@ -1,0 +1,72 @@
+# Looks
+
+A look is how the whole screen is drawn. The user picks one (the LOOK setting), and every brick-ui app shows it.
+Apps never draw a look themselves: they draw the screen through the Painter, and the look does the rest.
+
+| Look | Name | What it is |
+|---|---|---|
+| ![plain](../gallery/plain/list.png) | `plain` | The house style as it is: white text on black, one amber accent. |
+| ![VFD](../gallery/vfd/list.png) | `vfd` | An 80s hi-fi vacuum fluorescent display: phosphor light through a hex mesh, a soft glow, grey unlit segments, faint grid wires. Big numbers become 7-segment counters with ghost 8s. |
+| ![dot-matrix](../gallery/dotmatrix/list.png) | `dotmatrix` | An early-2000s car-stereo LCD in deep blue: 256 x 192 rounded dots, a small glow, a backlight brighter in the middle. Text sits on the dot grid. |
+
+```python
+from brick_ui import looks
+
+look = looks.make("vfd")                          # the agreed COLOUR, top DIMMER step
+look = looks.make("dotmatrix", dimmer=2, colour="green")
+```
+
+Most apps do not call `make()` themselves: they take the user's choice from the shared settings file with
+`settings.Settings("myapp").look()` (see [settings.md](settings.md)).
+
+## How a look works
+
+A look has two jobs, and both are cheap enough for every frame on the Brick:
+
+1. **While the screen draws, it maps colours.** Every colour given to the Painter goes through
+   `look.colour(c)`. That is a dictionary lookup after the first time. The VFD turns white text into phosphor
+   blue-green; the dot-matrix turns colours into how lit their dots are.
+2. **Once the frame is drawn, it lays its texture over it.** `p.finish()` calls `look.finish(surface)`. The VFD
+   multiplies by its mesh, adds the glow and the wires. The dot-matrix shrinks the frame to its dot grid, colours
+   the dots and multiplies by a dot mask. The surfaces it uses are made once, on the first frame.
+
+Each look also has:
+
+- **COLOUR presets** (`Look.PRESETS`), the first being the agreed one. See [colour.md](colour.md).
+- **A DIMMER** of 4 steps. See [dimmer.md](dimmer.md).
+- `digits`: how `pictures.big_number()` draws numbers: `"lines"` (thin strokes) or `"segments"` (the VFD's
+  7-segment counter).
+- `snap`: text is placed on a grid this many pixels wide (4 for the dot-matrix, 1 for the others).
+- `ghost`: the colour of unlit segments (`p.ghost_polygon()`).
+
+## Only what the real display could do
+
+A look only does what its real display could. A VFD cannot show a photo in full colour, and a blue LCD cannot
+show red. So a full-colour picture is never forced through a look: by default `p.picture()` shows it in its true
+colours, on top of the look, like a printed label in front of the display. See [pictures.md](pictures.md) and
+[design-rules.md](design-rules.md).
+
+## Changing the look while the app runs
+
+```python
+if settings.press(display, cursor, button):    # the user changed LOOK, COLOUR or DIMMER
+    look = display.apply(look)                 # the same object if only COLOUR or DIMMER changed
+    p.look = look
+    pacer.set_look(look)
+```
+
+`display.apply()` keeps the same look object when only the DIMMER or COLOUR changed, so the VFD mesh or the dot
+masks are not made again. A layer you drew yourself in the old look's colours (`dots.layer()`) must be made again.
+
+## Other functions
+
+- `looks.LOOKS`: every look by name. `looks.READY`: the names that are built.
+- `looks.next_look(name)`: the next look, round to the first.
+- `looks.combinations()`: every (look, colour, dimmer step), for galleries and checks.
+- `look.readable()` and `look.readability()`: whether text, dim text and accent keep their contrast.
+
+## Adding a look
+
+A look is a `Look` subclass in its own module with a `name`, a `title`, `PRESETS`, `map_colour()` and `finish()`,
+added to `LOOKS`. App screens do not change. The steps are in [cookbook.md](cookbook.md#add-a-new-look) and a
+working one is in [`examples/custom_look.py`](../examples/custom_look.py).

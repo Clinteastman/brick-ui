@@ -1,0 +1,398 @@
+# API reference
+
+Every public function and class in brick-ui 0.2.0, by module. Arguments with a default are optional. Colours are
+`(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
+
+In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
+
+```python
+from brick_ui import (Hold, KeyboardState, Painter, draw_keyboard, dots, fonts, inputs, looks, pacer, parts,
+                      pictures, pixelfont, settings, style)
+```
+
+`brick_ui.__version__` is `"0.2.0"`.
+
+Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
+[parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
+[pacer](#brick_uipacer), [pictures](#brick_uipictures), [dots](#brick_uidots), [style](#brick_uistyle),
+[fonts](#brick_uifonts), [pixelfont](#brick_uipixelfont), [inside the looks](#inside-the-looks).
+
+## brick_ui.painter
+
+### `Painter(surface, look=None)`
+
+Draws on `surface` (the screen, or any surface) through `look` (plain if None). Attributes: `s` (the surface),
+`look` (set it when the look changes), `small`, `body`, `big` (the pixel letters at 2, 3 and 4), `over` and `kept`
+(what `finish()` puts on top).
+
+```python
+p = Painter(screen, settings.Settings("my-app").look())
+```
+
+Text:
+
+- `font(size)`: the `Letters` at a pixel size. 2, 3 and 4 are kept; others are made each call.
+- `c(colour)`: the colour as the look shows it.
+- `render(text, font, colour)`: the text as a surface, kept for the next frame (up to 2000 kept).
+- `text(x, y, text, font=None, colour=INK, right=False, centre=False, middle=False)`: draws text with its top at y
+  (its middle with `middle=True`), its left at x (its right edge with `right=True`, its middle with
+  `centre=True`). `font` is a `Letters` or a pixel size; default `p.body`. Returns its width.
+  `p.text(RIGHT, 40, "v1.0", p.small, DIM, right=True)`
+- `width(text, font=None)`: how wide text is.
+- `fit(text, width, font=None)`: text cut with "..." to fit. `p.fit("A long name", 200)`
+- `wrap(text, width, font=None)`: a list of lines no wider than width. A word too long for a line is broken.
+- `lines_cut(text, width, font, most)`: wrapped to at most `most` lines, the last ending "..." if there was more.
+
+Shapes (every colour goes through the look):
+
+- `fill(colour=BG)`: the whole surface.
+- `rect(colour, rect, width=0)`: filled when width is 0. `p.rect(AMBER, (40, 100, 200, 4))`
+- `line(colour, a, b, width=2)`, `lines(colour, points, width=2, closed=False)`.
+- `circle(colour, centre, radius, width=0)`, `polygon(colour, points, width=0)`.
+- `ghost_polygon(points)`: an unlit segment in `look.ghost`, not dimmed.
+- `rule(y, x0=LEFT, x1=RIGHT)`: a 2 px rule in `LINE`.
+- `box(rect, edge=AMBER)`: a black box with a 2 px edge.
+- `darken()`: darkens everything drawn so far, for a box over the screen. Waiting colour pictures go into the frame
+  first, behind the shade.
+
+Pictures:
+
+- `picture(img, box, in_look=False)`: a PIL image or pygame surface, fitted in `box` and centred. By default it
+  keeps its true colours and goes on top in `finish()`; `in_look=True` draws it as part of the display. Returns
+  the `pygame.Rect` it takes. `p.picture(cover, pygame.Rect(744, 276, 240, 240))`
+- `keep(rect)`: keep this part of the frame, already drawn, out of the look's finish.
+- `finish()`: ends the frame: the look laid over it, then kept parts and colour pictures on top. Call once per
+  frame, before `pygame.display.flip()`.
+
+The frame every screen shares:
+
+- `title(title, colour=AMBER, right="", room=None)`: the title in size 3 with a 4 px bar under the word, a rule
+  under it all, and `right` in small DIM on the right. `room` limits the title's width.
+- `header(title, colour=AMBER, right="", step=None, trail=("Download", "Check", "Install"))`: clears the screen
+  and draws the title. With `step` (an index into `trail`), a step trail on the right.
+  `p.header("Installing", step=2)`
+- `footer(hints)`: button hints after a rule. `hints` is a list of `(button, words)`. Buttons: `a`, `b`, `x`, `y`,
+  `l1`, `r1`, `l2`, `r2`, `start`, `select`, `dpad`, `logo` (draws the mark), `hold:a` (HOLD A), or `""` (words
+  alone). Stops at the right edge. `p.footer([("a", "Open"), ("hold:a", "Delete"), ("b", "Back")])`
+- `logo(x, y, colour=INK)`: the three-circle mark, its middle at y. Returns its width.
+- `scrollbar(x, y, height, top, shown, total)`: a thin bar, drawn only when `total > shown`.
+
+### Functions
+
+- `steps(p, trail, step)`: the step trail on the title line. `header(step=...)` calls it.
+- `trail_width(p, trail)`: how wide the trail is.
+- `picture_surface(img, w, h, look=None)`: the picture as a surface no bigger than w x h, in the look, kept for the
+  next frame. `p.picture()` uses it.
+- `forget_picture(img=None)`: drop a kept picture (one redrawn in place), or all of them.
+- `BUTTON_NAMES`: how `footer()` writes each button.
+
+## brick_ui.looks
+
+- `make(name="plain", dimmer=DIMMER_TOP, colour=None)`: a look by name, at a DIMMER step and COLOUR (the agreed
+  one if None or unknown). An unknown name raises `ValueError`; a slot not built yet raises `NotReady`.
+  `looks.make("vfd", 3, "amber")`
+- `next_look(name)`: the next ready look, round to the first.
+- `next_dimmer(step)`: the next DIMMER step, round from 4 back to 1.
+- `combinations()`: yields every `(look, colour, dimmer)`.
+- `contrast(a, b)`: the WCAG contrast ratio of two colours, 1 to 21. `looks.contrast(INK, BG)`
+- `LOOKS`: name to class (`plain`: `Look`, `vfd`: `Vfd`, `dotmatrix`: `DotMatrix`). `READY`: the built names.
+- `DIMMER_STEPS` (`{1: 0.45, 2: 0.6, 3: 0.78, 4: 1.0}`), `DIMMER_TOP` (4), `READABLE` (3.0).
+- `NotReady`: a `ValueError` for a look with a slot but not built yet.
+- `Preset(name, title, lit, accent, unlit=(0, 0, 0), gap=(0, 0, 0), glass=(0, 0, 0))`: one COLOUR (frozen
+  dataclass). See [colour.md](colour.md).
+
+### `Look(dimmer=DIMMER_TOP, colour=None)`
+
+The plain look, and the base of every look. Class attributes: `name`, `title`, `PRESETS`, `ghost`, `digits`
+(`"lines"` or `"segments"`), `snap`. Attributes: `dimmer`, `preset`.
+
+- `find_preset(name)` (class method): the preset by name; the first for an unknown name.
+- `colours()` (class method): the preset names. `looks.Vfd.colours()`
+- `light` (property): the DIMMER step's light, 0 to 1.
+- `factor(brightness)`: how much the DIMMER takes down a part of this brightness (0 to 1).
+- `set_dimmer(step)`, `set_colour(name)`: change in place; clears the colour cache and calls `changed()`.
+- `colour(colour)`: the colour as the look draws it (kept after the first time). The Painter calls it.
+- `map_colour(rgb)`: works out one colour. Override it in a new look.
+- `floored(make, f, text=True)`: the DIMMER factor `f`, raised just enough that `make(f)` keeps 3:1 contrast. Use
+  it in `map_colour()`.
+- `through(drawn)`: about how a drawn colour ends up once finished (for contrast checks). Override it if your
+  `finish()` darkens.
+- `shown(rgb)`: a house colour as it ends up on screen.
+- `background()`: the background as it ends up on screen.
+- `readability()`: `(role, contrast, least needed)` for text, dim text and accent. `readable()`: all pass.
+- `picture(img)`: a PIL picture drawn in this look (for `in_look=True`).
+- `surface(surf)`: a pygame picture drawn in this look, as a new surface.
+- `changed()`: the screen or the chosen item changed (the Pacer's `wake()` calls it).
+- `prepare(size)`: make what the look needs for a screen size. `finish()` calls it on the first frame.
+- `finish(surface)`: lay the look over a drawn frame. The Painter's `finish()` calls it.
+
+`Vfd` and `DotMatrix` are subclasses; see [inside the looks](#inside-the-looks).
+
+## brick_ui.settings
+
+- `path()`: the settings file in use: `BRICK_UI_SETTINGS`, else `BRICK` (`/userdata/system/brick-ui/settings.json`)
+  on the Brick, else `PC` (`~/.brick-ui/settings.json`).
+- `rows(s)`: the shared settings rows `(name, value, what)` for `parts.settings()`: LOOK, COLOUR, DIMMER, This app
+  only.
+- `press(s, row, button)`: left, right or A on row `row` (an index into `ROWS`). True if something changed.
+  `if settings.press(display, cursor, "right"): look = display.apply(look)`
+- `ROWS`: the shared rows' names. `KEYS`: `("look", "dimmer", "colour")`.
+
+### `Settings(app, file=None)`
+
+The shared settings, read from `file` (default `path()`). `app` names your app for "This app only".
+
+- `look_name` (property): the look to show; plain if this copy does not know the saved one.
+- `dimmer` (property): the DIMMER step, always valid.
+- `colour(look_name=None)`: the COLOUR preset name for a look (default: the current look).
+- `app_only` (property): True when this app keeps its own choice.
+- `get(key)`: a raw value from where this app reads (its own entry or the shared one).
+- `look()`: a new look made from the file.
+- `apply(look)`: the look the settings ask for: the same object with DIMMER and COLOUR set when the LOOK is the
+  same, else a new one.
+- `set(key, value)`: change `"look"`, `"dimmer"` or `"colour"` (the colour of the current look) and save.
+  `display.set("dimmer", 2)`
+- `set_app_only(on)`: keep this app's own choice (starting from what it shows now), or go back to the shared one.
+- `reload()`: read the file again.
+- `save()`: write the file safely (whole, then renamed over the old one). `set()` calls it.
+
+Attributes: `app`, `file`, `data` (the file's contents).
+
+## brick_ui.parts
+
+Text blocks and notes:
+
+- `sections(p, parts, x, y, width, bottom, first=0)`: blocks of `(text, colour)`; `"label\tvalue"` lines in two
+  columns. Returns `(lines shown, lines in all)`.
+  `parts.sections(p, [("Saved.", INK), ("Size\t4 MB", INK)], LEFT, TOP, RIGHT - LEFT, BOTTOM)`
+- `empty(p, text, right_edge=RIGHT, error=False)`: why a list is empty; with `error`, amber and "Press A to try
+  again".
+- `loading(p, x, y, t, word="Loading")`: "Loading..." with counting dots (t in seconds).
+- `more_note(p, above, below, y=BOTTOM - 14, x=LEFT)`: "3 more above, 2 more below".
+
+Lists:
+
+- `Row(label, sub="", right="", colour=INK, right_colour=DIM, data=None)`: one list row (dataclass).
+- `list_rows(p, rows, sel, top=TOP, bottom=BOTTOM - 34, right_edge=RIGHT)`: the list, kept around the cursor.
+  Returns how many short rows fit (page by it). `fits = parts.list_rows(p, rows, sel)`
+- `window(sel, count, fits)`: `(first, last)` rows to show.
+- `settings(p, rows, cursor, top=TOP)`: settings rows `(name, value, what)`.
+- `OFF_WORDS`: values drawn DIM ("Off", "Open", "Never", "off", "").
+
+Boxes over the screen (each darkens behind and returns its `pygame.Rect`):
+
+- `menu(p, title, rows, sel)`: rows of `(label, value)`. `parts.menu(p, "Sort", [("By name", "on")], 0)`
+- `question(p, text, yes="Yes", no="No")`: "A Yes  B No".
+- `toast(p, message)`: a short message at the top. It does not darken.
+
+Chips, items, cards:
+
+- `Chip(word, colour=DIM, filled=False)` (dataclass). `chip_width(p, chip)`.
+- `draw_chips(p, x, y, right, chips)`: chips (or `(word, colour, filled)` tuples) in a row up to `right`. Returns
+  how many were drawn.
+- `Item(name, colour=INK, version="", by="", chips=[], what="", link="", count="", count_word="installs",
+  trend="", picture=None, faded=False, starred=False)` (dataclass).
+- `thumb(p, item, box)`: the item's picture, or its name on a dark field of its colour.
+- `item_row(p, item, y, on)`: one item as a row. Returns its height (`ROW_SHUT` 104, `ROW_OPEN` 196).
+- `item_rows(p, items, sel, top=TOP, bottom=BOTTOM)`: items as rows. Returns how many fit.
+- `item_card(p, item, box, on)`: one item as a card.
+- `item_cards(p, items, sel, cols=2, rows=1, top=TOP, bottom=BOTTOM)`: a page of cards.
+
+The first screen:
+
+- `Tile(label, picture, colour=INK, about="", value="", counts="", data=None)` (dataclass). `picture` names a line
+  picture; `value` all digits is drawn big.
+- `home(p, tiles, sel, t=0.0, cols=3, strip=STRIP)`: names, pictures and the chosen tile's strip. Draw the header
+  first. `parts.home(p, tiles, sel, time.monotonic())`
+
+Hold, work, the map:
+
+- `hold_bar(p, held, verb="go ahead", y=BOTTOM - 120, seconds=2.0)`: "Hold A for 2 seconds to ..." and its bar
+  (`held` 0 to 1).
+- `progress(p, x, y, width, done, total, note="")`: an amber bar and the percentage. Returns the height used (0 if
+  total is 0).
+- `work(p, status, done=0, total=0, warning="", note="", width=RIGHT - LEFT)`: a work screen's left side. Returns
+  the y it stopped at.
+- `cell_map(p, states, x0=None, y0=TOP + 8, cols=16, size=22, gap=4, marks=CELL_MARKS, legend=CELL_LEGEND)`: cells
+  marked by state (an index into `marks`), with a legend.
+
+## brick_ui.inputs
+
+- `Inputs(repeats=REPEATS)`: the buttons. `repeats` names the buttons that repeat when held.
+  - `open()`: find the controller and its button map.
+  - `feed(event, now)`: a pygame event in, a list of `(name, "down" | "up")` out.
+  - `repeats(now)`: the repeats due now, as `(name, "down")`.
+  - `holding` (property): any button held.
+  - `settle()`: no repeats carried onto a new screen.
+  - `reset()`: forget everything held (after a wake from sleep).
+- `presses(pairs)`: only the names pressed down. `for button in inputs.presses(keys.feed(event, now)): ...`
+- `button_map(name)`: the button numbers for a controller name.
+- `BUTTONS`, `DPAD`, `REPEATS`, `CHORD` (Start + Select), `KEYS` (the PC keys), `PRO` and `PLAIN` (button numbers),
+  `FIRST` (0.4 s), `NEXT` (0.11 s), `STICK` (0.6), `TAP` (0.6 s).
+
+See [inputs.md](inputs.md).
+
+## brick_ui.hold
+
+### `Hold(seconds=HOLD_S, button="a")`
+
+Hold a button to confirm.
+
+- `press(button, now)`: True if it is this hold's button (it starts filling).
+- `release(button)`: letting go empties it.
+- `held(now)`: how full, 0 to 1.
+- `done(now)`: True once, when held long enough.
+
+Attributes: `seconds`, `button`, `since` (when it started, or None).
+
+## brick_ui.keyboard
+
+### `KeyboardState(text="", done_key="Search", max_text=40)`
+
+The on-screen keyboard's text and cursor.
+
+- `press(button)`: answers a button. Returns `DONE`, `CANCEL` or None.
+- `type(key)`: types a key (`"Space"`, `"Delete"`, `"Clear"` or one character).
+- `keys()`: each row's keys as `(key, first column, columns)`.
+- `chosen()`: the key under the cursor.
+- `hints()`: the footer hints for it.
+
+Attributes: `text`, `row`, `col`, `done_key`, `max_text`.
+
+- `draw_keyboard(p, kb, preview=None)`: the text, the keys, and up to three lines of `preview` under them.
+- `DONE`, `CANCEL`, `KEY_ROWS`, `MAX_TEXT`, `KEY_W`, `KEY_H`, `KEY_GAP`.
+
+## brick_ui.pacer
+
+### `Pacer(look=None, fps=FPS_MOVING, idle=FPS_REST, clock=time.monotonic)`
+
+- `events(moving=False)`: the waiting events, sleeping first for up to `timeout()` if there are none.
+- `due(moving=False)`: True if a frame should be drawn now (and counts it).
+- `wake()`: the screen changed; also calls `look.changed()`.
+- `set_look(look)`: a new look; also wakes.
+- `timeout(moving=False)`: how long `events()` may wait, in seconds.
+
+Attributes: `look`, `fps`, `idle`, `dirty`, `drawn` (frames allowed so far). See [pacer.md](pacer.md).
+
+## brick_ui.pictures
+
+Line pictures:
+
+- `pictogram(p, name, cx, cy, size, colour=INK, data=None, on=True, t=0.0)`: a line picture by name, centred.
+  `pictures.pictogram(p, "lens", 400, 300, 160, BLUE, on=True, t=1.5)`
+- `picture(name)`: a decorator that adds a line picture: `@picture("bell")` on `def bell(pen, data)`.
+- `PICTURES`: name to drawing function.
+- `Pen(p, cx, cy, size, colour, on=True, t=0.0)`: draws in -1..1 around (cx, cy). Attributes: `p`, `on`, `t`,
+  `ink`, `soft`, `tint`, `colour`.
+  - `at(x, y)`: screen point. `shade(colour)`: the colour, dimmed when off.
+  - `line(points, c=None, width=3)`, `ring(x, y, r, c=None, width=3)`, `box(x0, y0, x1, y1, c=None, width=3)`.
+  - `fill(x, y, w, h, c=None, width=0)`: a rectangle, filled unless width is given.
+  - `spoke(x, y, r0, r1, deg, c=None, width=2)`: a line out from (x, y) at an angle.
+- `arc(cx, cy, rx, ry, a0, a1, steps=24)`: points along an ellipse, degrees clockwise from three o'clock.
+- `bar_meter(pen, x, bottom, w, step, full, bars=8, red_from=6)`: stacked bars lit from the bottom.
+
+Big numbers:
+
+- `big_number(p, x, y, text, height, colour, right=False)`: in the look's own digits.
+  `pictures.big_number(p, RIGHT, 120, "42", 84, AMBER, right=True)`
+- `big_number_width(p, text, height)`.
+- `line_number(p, x, y, text, height, colour, right=False)`: thin-line digits. `number_width(text, height)`.
+- `seven_segments(p, x, y, text, height, colour, right=False, places=3)`: a 7-segment counter with ghost 8s.
+  `counter_width(text, height, places=3)`.
+- `segment_shapes(x, y, w, h, t)`: one slanted digit's segments as polygons, by letter `a` to `g`.
+- `DIGITS`, `SEGMENTS`: the strokes and segments of each digit.
+
+Dials:
+
+- `dial(p, x, y, r, level, colour=AMBER)`: a volume knob, level 0 to 100 or None.
+- `reel(p, x, y, r, angle, colour=AMBER)`: a reel turned to angle degrees.
+- `tick_gauge(p, x, y, r, value, colour=AMBER, ticks=13)`: ticks and a needle, value 0 to 1.
+
+## brick_ui.dots
+
+Every shape takes `colour`, and most take `step` (px between dots) and `r` (dot radius).
+
+- `dot(p, x, y, colour=INK, r=R)`: one dot.
+- `line(p, a, b, colour=INK, step=STEP, r=R)`.
+- `path(p, points, colour=INK, closed=True, step=STEP, r=R)`.
+- `ring(p, cx, cy, radius, colour=INK, step=STEP, r=R)`.
+- `round_rect(p, rect, radius, colour=INK, step=STEP, r=R)`.
+- `fill(p, rect, inside=None, colour=FILL, grid=GRID, r=R * 0.8)`: a grid of dim dots; `inside(x, y)` keeps some.
+- `block(p, x, y, rows, colour=AMBER, step=9, r=3.2)`: pixel art from rows of `"0"`/`"1"` or `" "`/`"#"`.
+  `dots.block(p, 100, 100, ["0110", "1111", "0110"])`
+- `picture(p, img, rect, step=GRID, r=None, bits=None, colour=INK)`: a picture as dots (needs Pillow).
+- `layer(size, look, draw)`: a transparent surface with `draw(painter)` drawn on it once.
+  `layer = dots.layer((600, 380), look, draw_cassette)`
+- `stamp(r, colour)`: one anti-aliased dot surface, kept.
+- `STEP` (8), `GRID` (10), `R` (2.6), `FILL` (the dim dot colour), `SHADES` (6).
+
+## brick_ui.style
+
+The palette and spacing sheet.
+
+- Screen: `W`, `H` (1024, 768).
+- House colours: `BG`, `INK`, `DIM`, `AMBER` (also `ACCENT`), `LINE`; `GOOD` (INK), `BAD` (AMBER).
+- Picture colours (for line pictures and chips, not running text): `BLUE`, `GREEN`, `RED`, `PICTURE_COLOURS`,
+  `MORE_COLOURS`, `TAPES`.
+- Letter sizes: `SMALL` 2, `BODY` 3, `BIG` 4.
+- Layout: `LEFT` 40, `RIGHT` 984, `PAD`, `TITLE_Y`, `TITLE_BAR`, `TITLE_RULE`, `TOP` 96, `BOTTOM` 700, `FOOT_RULE`
+  712, `FOOT` 742, `RULE_W`.
+- Rows and boxes: `ROW` 44, `BIG_ROW` 72, `SETTING_STEPS`, `SETTING_STEP_MIN`, `LABEL_W`, `SHADE_ALPHA`, `MENU_W`,
+  `MENU_ROW`, `TOAST_S` (5 s), `CHIP_H`, `CHIP_PAD`, `CHIP_GAP`, `HOLD_S` (2 s).
+- Frame rates: `FPS_MOVING` 30, `FPS_REELS` 24, `FPS_REST` 15, `FPS_DARK` 6.
+- `dim(colour, by=0.38)`: a colour at a share of its brightness. `style.dim(GREEN, 0.5)`
+- `lift(colour, floor=170)`: lifted so its brightest channel is at least `floor`.
+- `item_colour(hexa=None, key="")`: an item's colour from `"#rrggbb"`, lifted to show on black; without one, one of
+  `MORE_COLOURS` picked from `key`, the same every time.
+- `setting_step(rows)`: the spacing of settings rows for this many rows.
+
+## brick_ui.fonts
+
+- `Letters(scale)`: the pixel letters at one size, with the parts of a pygame `Font` the Painter uses:
+  `size(text)`, `get_height()`, `render(text, colour)`, and `fallback()` (DejaVu Sans at scale x 8, for text the
+  letters cannot show).
+- `font(px, bold=False)`: DejaVu Sans at px, made once.
+- `find_font(bold=False)`: the path of DejaVu Sans, or whatever pygame finds close. `FONT_DIRS`: where it looks.
+
+## brick_ui.pixelfont
+
+The 5 x 7 capitals, digits and punctuation.
+
+- `plain(text)`: the text in letters the alphabet has (capitals, accents dropped, curly quotes made plain), or
+  None if it cannot be written.
+- `width(text, scale)`: how wide.
+- `render(text, scale, colour)`: a surface. Pass text through `plain()` first.
+- `GLYPHS`, `SWAP`.
+
+## Inside the looks
+
+You do not call these from an app. They are listed for people working on a look.
+
+### brick_ui.looks.base
+
+- `luminance(rgb)`: relative luminance, for `contrast()`.
+- `ROLES`: the house colours checked for contrast (text, dim text, accent, rule). `NEEDS`: the least each needs.
+- `TEXT_FROM`: colours this bright or brighter count as text and are kept readable.
+
+### brick_ui.looks.vfd
+
+- `Vfd(dimmer, colour)`: the VFD look. Adds `make_glow(surface)` (the glow of a frame plus the glass) and
+  `glow_every` (3: the glow is worked out every third frame).
+- `light_level(rgb)`: how brightly a colour lights, and whether it is warm.
+- `phosphor(level, warm, light=1.0, lit=PHOSPHOR, accent=WARM)`: the colour a segment glows at a level.
+- `mesh_tile()`, `mesh_for(w, h)`: the hex mesh, made once a run.
+- `tiled(tile, w, h)`: a tile repeated over w x h.
+- `glass_surface(w, h, glass=GLASS)`: the glass behind the segments.
+- `grow(onto, small, n)`: adds a small surface, made n times bigger, with its pixel centres lined up.
+- Tuning constants: `PHOSPHOR`, `WARM`, `GHOST`, `GHOST_DRAWN`, `GLASS`, `MESH_*`, `WIRE_*`, `CHOSEN_MAX`,
+  `OTHER_MAX`, `CORE`, `NEAR_*`, `FAR_*`, `GLOW_EVERY`.
+
+### brick_ui.looks.dotmatrix
+
+- `DotMatrix(dimmer, colour)`: the dot-matrix look. Adds `bright()` (the backlight at this DIMMER step, raised to
+  keep contrast) and `dot(level, f=None)` (the colour of a dot lit this much).
+- `dot_level(rgb)`: how lit the dots for a colour are, 0 to 1.
+- `dot_tile()`, `mask_for(w, h)`: the dot mask, made once.
+- `backlight(w, h)`: the backlight, brightest in the middle.
+- Tuning constants: `PITCH` (4 px a dot), `DOT_GAP`, `GLOW`, `BACKLIGHT_EDGE`, `TEXT_MAX`, `DIM_FLOOR`,
+  `LIFT_FROM`, `DIMMER_CURVE`.
