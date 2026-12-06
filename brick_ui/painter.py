@@ -16,6 +16,7 @@ from __future__ import annotations
 import pygame
 
 from . import areas
+from . import pixelfont
 from . import glass as _glass
 from . import looks as _looks
 from . import ontop as _ontop
@@ -79,7 +80,10 @@ class Painter:
         if surf is None:
             if len(self._text) > 2000:
                 self._text.clear()
-            surf = self._text[key] = font.render(text, shown)
+            surf = font.render(text, shown)
+            if isinstance(font, Letters) and pixelfont.plain(text) is not None:  # pixel letters, not a fallback
+                surf = _keyed(surf, shown)
+            self._text[key] = surf
         return surf
 
     def text(self, x: int, y: int, text: str, font: Letters | int | None = None, colour=INK, right: bool = False,
@@ -700,6 +704,17 @@ class Painter:
         if total > shown:
             self.line(LINE, (x + 2, y), (x + 2, y + height), 2)
             self.rect(AMBER, (x, y + height * top // total, 6, max(12, height * shown // total)))
+
+
+def _keyed(surf: pygame.Surface, shown) -> pygame.Surface:
+    """Pixel letters (each pixel fully drawn or not) as a colour-keyed, run-length surface: the same pixels on the
+    screen, blitted several times faster than per-pixel alpha (the Brick paid about 3 ms a frame for big letters)."""
+    key = (255, 0, 255) if tuple(shown[:3]) != (255, 0, 255) else (0, 255, 0)
+    out = pygame.Surface(surf.get_size())
+    out.fill(key)
+    out.blit(surf, (0, 0))
+    out.set_colorkey(key, pygame.RLEACCEL)
+    return out
 
 
 def trail_width(p: Painter, trail) -> int:

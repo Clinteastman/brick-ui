@@ -33,6 +33,12 @@
   or grow a dot round the word (filled, whose letters were cut before), notes move a dot clear of the hints' rule,
   and a card's foot a dot clear of its edge. Lines of small text in cards, open item rows and the keyboard's
   results are a dot apart on a dot grid (`parts.line_step`); they touched before.
+- **Settings on a dot grid**: the chosen bar holds the help line too (inverse, a dot round both), and the rows
+  make room for it, so the bar never reaches the next row (with eight settings it turned the next one inverse too).
+- **Text draws faster in every look**: the Painter keeps pixel letters colour-keyed and run-length coded instead of
+  with per-pixel alpha (the same pixels; a line of big letters blits about 7 times faster on a PC). On the Brick
+  the bigger dot-matrix letters had made drawing a frame about 3 ms dearer.
+- The GPU path forgets the frame's chosen marks when it shows it (it does not call `Painter.finish()`).
 ## 0.4.4 (December 2026)
 
 - **`changed="auto"` gives up sooner on moving frames**: once the band checksums show that more than half the frame

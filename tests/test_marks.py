@@ -129,3 +129,48 @@ def test_the_chosen_rows_right_hand_tag_stays_on_the_bar(mark):
     fills_after = [r for kind, r, *rest in trace[trace.index(("text", tag, "Open")) + 1:] if kind == "fill"]
     assert not [r for r in fills_after if r.colliderect(tag)]  # nothing covers it once drawn
     assert any(tag.colliderect(r) for r, _dark in p._marks)  # inside the mark: it gets the mark's text
+
+
+@pytest.mark.parametrize("cursor", range(8))
+def test_dense_settings_mark_only_the_chosen_row(cursor):
+    """Eight settings (the tightest step) on a dot grid: the inverse bar, grown round the chosen row's help, must not
+    reach the next row's text (it would turn inverse too) or touch the row above."""
+    from brick_ui import parts
+
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("dotmatrix"))
+    p.fill()
+    p.trace = []
+    rows = [("Name %d" % i, "On", "What setting %d does." % i) for i in range(8)]
+    parts.settings(p, rows, cursor)
+    (bar, dark), = p._marks
+    assert dark
+    texts = [(r, t) for kind, r, *rest in p.trace if kind == "text" for t in rest]
+    mine = {">", rows[cursor][0], rows[cursor][1], rows[cursor][2]}
+    for rect, text in texts:
+        if text not in mine:
+            assert not bar.inflate(0, 2 * p.look.snap).colliderect(rect), (text, rect, bar)
+
+
+def test_gpu_frames_clear_the_chosen_marks():
+    """The GPU path does not call Painter.finish(): show() must still forget this frame's marks, so a row drawn
+    in the next frame without a fill is not taken for the old chosen one."""
+    from brick_ui.screen import Screen
+
+    screen = Screen.open(mode="gpu", fullscreen=False)
+    try:
+        p = Painter(screen.surface, looks.make("dotmatrix"))
+        p.fill()
+        p.chosen((40, 200, 600, 40), colour=(255, 170, 0), width=0)
+        assert p._marks
+        screen.show(p, [pygame.Rect(0, 0, W, H)])
+        assert not p._marks
+        shown = []
+        for _ in range(4):  # the same frame with "auto": shown, then skipped once still
+            p.fill()
+            p.chosen((40, 200, 600, 40), colour=(255, 170, 0), width=0)
+            shown.append(screen.show(p, "auto"))
+            assert not p._marks
+        assert shown[0] is True and shown[-1] is False
+    finally:
+        screen.close()

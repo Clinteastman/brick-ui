@@ -138,15 +138,23 @@ def settings(p: Painter, rows, cursor: int, top: int = TOP) -> None:
     size 4 (amber when on, DIM for Off/Never/Open), one line of help in size 2 DIM under it. rows: (name, value,
     what it does)."""
     step = setting_step(len(rows))
+    n = p.look.snap
     for i, (name, value, what) in enumerate(rows):
         on = i == cursor
         y = top + i * step
+        if n > 1 and i >= cursor:  # on a dot grid the chosen bar holds the help line too: room for it and a dot
+            y += (2 if on else 4) * n  # each side, so it never reaches the rows next to it
+        help_y = y + (38 if step < 78 else 43)
         if on:
-            p.chosen((LEFT - 10, y - 8, RIGHT - LEFT + 20, p.letters(p.big).get_height() + 16), AMBER, 0)
+            if n > 1:  # the bar holds the help line too, a dot round both
+                bottom = help_y + p.letters(p.small).get_height() + n
+                p.chosen((LEFT - 10, y - n, RIGHT - LEFT + 20, bottom - y + n), AMBER, 0)
+            else:
+                p.chosen((LEFT - 10, y - 8, RIGHT - LEFT + 20, p.letters(p.big).get_height() + 16), AMBER, 0)
             p.text(LEFT, y, ">", p.big, AMBER)
         p.text(LEFT + 44, y, name, p.big, AMBER if on else INK)
         p.text(RIGHT, y, value, p.big, DIM if value in OFF_WORDS else AMBER, right=True)
-        p.text(LEFT + 44, y + (38 if step < 78 else 43), what, p.small, DIM)
+        p.text(LEFT + 44, help_y, what, p.small, DIM)
 
 
 # --------------------------------------------------------------------------- boxes over the screen ---
