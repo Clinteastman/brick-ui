@@ -86,8 +86,10 @@ class Screen:
             self.window = None
             raise
         self.renderer.logical_size = self.size  # scaled to fit, bars where the shape differs
-        self.frame = gpu.texture(self.renderer, self.size, streaming=True)
-        self.surface = pygame.Surface(self.size)
+        self.frame = gpu.texture(self.renderer, self.size, streaming=True, depth=32)
+        # drawn in the texture's own pixel layout (ARGB), so sending it is a copy, not a conversion
+        self.surface = pygame.Surface(self.size, pygame.SRCALPHA, 32)
+        self.surface.fill((0, 0, 0, 255))
         self.mode = "gpu"
         pygame.mouse.set_visible(False)
 
@@ -107,8 +109,10 @@ class Screen:
         self.mode = "software"
         pygame.mouse.set_visible(False)
 
-    def show(self, p) -> None:
-        """Finish and show the frame the Painter p drew on self.surface."""
+    def show(self, p, changed=None) -> None:
+        """Finish and show the frame the Painter p drew on self.surface. changed: the rects that changed since the
+        last frame, if the app knows them (GPU path: only those are sent, a strip of 100 rows costs 0.8 ms on the
+        Brick against 2.9 ms for the whole frame). None sends the whole frame."""
         if self.mode == "software":
             p.finish()
             if self.real is not None:
@@ -116,15 +120,22 @@ class Screen:
                 pygame.transform.smoothscale(self.surface, self.box.size, self.real.subsurface(self.box))
             pygame.display.flip()
             return
-        self.compose(p)
+        self.compose(p, changed)
         self.renderer.present()
 
-    def compose(self, p) -> None:
+    def compose(self, p, changed=None) -> None:
         """The GPU part of show() without present(), for tests and screenshots."""
         from . import gpu
 
         kept = [(r, self.surface.subsurface(r).copy()) for r in p.kept if r.w and r.h]
-        self.frame.update(self.surface)
+        if changed is None:
+            self.frame.update(self.surface)
+        else:
+            bounds = self.surface.get_rect()
+            for rect in changed:
+                rect = pygame.Rect(rect).clip(bounds)
+                if rect.w and rect.h:
+                    self.frame.update(self.surface.subsurface(rect), rect)
         if self.finish is None or self.finish.stale(p.look, self.size):
             self.finish = gpu.finish_for(self.renderer, p.look, self.size)
         self.finish.draw(self.frame)

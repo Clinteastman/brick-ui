@@ -26,12 +26,14 @@ from pygame._sdl2 import video
 NONE, BLEND, ADD, MOD = 0, 1, 2, 4
 
 
-def texture(renderer, size, target: bool = False, smooth: bool = True, streaming: bool = False):
-    """A texture, sampled smoothly (linear) or by nearest pixels when it is drawn at another size."""
+def texture(renderer, size, target: bool = False, smooth: bool = True, streaming: bool = False, depth: int = 0):
+    """A texture, sampled smoothly (linear) or by nearest pixels when it is drawn at another size. depth=32 makes
+    it ARGB8888, the same layout as a pygame SRCALPHA surface, so update() is a plain copy (on the Brick 2.9 ms
+    for a whole 1024 x 768 frame, against 10.6 ms when SDL has to convert the pixels)."""
     old = os.environ.get("SDL_RENDER_SCALE_QUALITY")
     os.environ["SDL_RENDER_SCALE_QUALITY"] = "1" if smooth else "0"
     try:
-        return video.Texture(renderer, size, target=target, streaming=streaming and not target)
+        return video.Texture(renderer, size, depth=depth, target=target, streaming=streaming and not target)
     finally:
         if old is None:
             del os.environ["SDL_RENDER_SCALE_QUALITY"]

@@ -54,3 +54,17 @@ def test_software_screen_and_env_override(monkeypatch):
     p = Painter(s.surface, looks.make("vfd"))
     p.fill()
     s.show(p)
+
+
+def test_gpu_sends_only_what_changed(gpu_screen):
+    p = Painter(gpu_screen.surface, looks.make("plain"))
+    p.fill()
+    gpu_screen.compose(p)
+    p.rect((200, 0, 0), (0, 0, 50, 50))
+    p.rect((0, 200, 0), (100, 0, 50, 50))
+    gpu_screen.compose(p, changed=[(0, 0, 50, 50)])
+    shot = gpu_screen.grab()
+    assert shot.get_at((10, 10))[:3] == (200, 0, 0)
+    assert shot.get_at((110, 10))[:3] == (0, 0, 0)  # not sent yet
+    gpu_screen.compose(p)
+    assert gpu_screen.grab().get_at((110, 10))[:3] == (0, 200, 0)
