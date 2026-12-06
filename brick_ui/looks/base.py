@@ -308,6 +308,14 @@ class Look:
         self.redone = rects
         return rects
 
+    def can_redo(self, size) -> bool:
+        """True when finish(s, changed) on a frame of this size will redo only what the rects affect (each lined
+        up on GRID and grown by REACH), not the whole frame: the look has a partial finish and its kept layers are
+        up to date."""
+        w, h = size
+        return (bool(self.GRID) and self._layers_ok and self._raw is not None and self._raw.get_size() == (w, h)
+                and not w % self.GRID and not h % self.GRID)
+
     def raw(self) -> pygame.Surface | None:
         """The frame as last drawn, kept by a look that rewrites the frame (None for plain, or before the first
         finish)."""

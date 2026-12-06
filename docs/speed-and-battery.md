@@ -62,6 +62,45 @@ frame, 6 Dec 2026; 0.4.0 finishes whole frames, 0.4.1 passes `changed=`):
 | | GPU, 0.4.1 | 9.1 | 10.7 | 11.6 |
 | list and home (whole frames) | software | the same | the same | the same |
 
+### When the app draws the whole frame: `changed="auto"`
+
+Many apps draw the whole screen every frame and do not track what changed. They can pass `changed="auto"`:
+`screen.show(p, "auto")`, or `p.finish("auto")` without a `Screen`. It is opt-in, never the default. An app that
+knows what changed should keep passing `changed=[rects]`: that costs nothing to find. The Painter keeps a checksum
+of each band of 16 rows from the last frame, checks the new frame against them, and:
+
+- **nothing changed** (and nothing on top moved): no finish, no flip or present. `show()` returns `False`.
+- **some bands changed**: on the GPU path only those bands are sent. On the CPU path VFD and dot-matrix finish only
+  the columns that changed in them (a partial finish), unless that would redo more than half the frame; plain has
+  nothing to redo. Pixel for pixel the same as a whole finish (tests check it).
+- **the first frame, or the first after a new look, COLOUR or DIMMER**: finished whole, by itself.
+
+**The rule:** use `"auto"` for screens that are mostly still (menus, an idle player, a progress bar). It is not
+worth it for a screen that scrolls or moves all the time: finding what changed costs about 3.5 ms a frame on the
+Brick (a checksum of the whole frame; the fastest of 13 ways timed, about what one frame copy costs), which is more
+than a plain finish or sending a whole frame to the GPU (2.9 ms). The app needs no
+`partial=True` and no rects. It must still draw the whole frame every time (the Painter compares all of it). A
+picture on top redrawn in place (the same object) is not seen by the compare: call `p.changed_on_top()`, and on the
+GPU path `screen.changed(surf)` as before.
+
+Measured on the Brick (CPU ms a frame, mean, 6 Dec 2026; `tools/bench.py` screens `auto-idle`, `auto-scroll`,
+`auto-progress`: an FM-1-like list drawn whole each frame, still, its cursor moving every frame, and a progress
+bar moving a few px a frame):
+
+| Screen | Path | plain whole | plain auto | VFD whole | VFD auto | dot-matrix whole | dot-matrix auto |
+|---|---|---|---|---|---|---|---|
+| still | software | 3.4 | 7.5 | 24.2 | 7.6 | 33.7 | 7.3 |
+| scrolling | software | 3.5 | 15.2 | 24.7 | 29.0 | 33.8 | 25.1 |
+| progress bar | software | 3.7 | 10.2 | 24.6 | 16.4 | 34.2 | 15.1 |
+| still | GPU | 15.7 | 7.7 | 18.3 | 7.7 | 17.9 | 7.7 |
+| scrolling | GPU | 15.6 | 21.2 | 18.4 | 23.3 | 18.2 | 24.4 |
+| progress bar | GPU | 15.6 | 14.7 | 18.6 | 15.7 | 18.5 | 16.8 |
+
+These were measured before plain (CPU path) and the GPU path stopped finding the exact columns in a changed band;
+they now only take the checksums and send whole-width bands, so their auto numbers on changed frames are expected
+to be a few ms lower (not yet measured on the Brick). Still frames: auto saves 7 to 27 ms a frame on every path.
+Scrolling: auto costs more than drawing whole frames.
+
 ## The GPU path
 
 `Screen.open()` (see [api.md](api.md#brick_uiscreen)) sends each frame to the GPU once and does the look's mesh,

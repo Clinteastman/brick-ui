@@ -271,6 +271,37 @@ Things to know:
 - The DIMMER and the looks need nothing from the app: the picture stays in true colours on top of the look and is
   dimmed as a backlight would dim it.
 
+## A screen drawn whole each frame, with `changed="auto"`
+
+An app that draws the whole screen each frame (a list, a progress bar) and does not track what changed passes
+`"auto"`. The Painter compares the frame with the last one and finishes and sends only the bands that changed;
+when nothing changed, nothing is shown.
+
+```python
+    screen = Screen.open()
+    p = Painter(screen.surface, look)  # no partial=True needed
+    while running:
+        if pacer.due(moving=installing):
+            p.header("Saved", right="12 firmwares")
+            parts.list_rows(p, rows, cursor)
+            if installing:
+                p.rect(LINE, (LEFT, 640, RIGHT - LEFT, 16))
+                p.rect(AMBER, (LEFT, 640, round((RIGHT - LEFT) * done), 16))
+            p.footer([("a", "Install"), ("b", "Back")])
+            screen.show(p, "auto")  # finds what changed; shows nothing if nothing did
+```
+
+Things to know:
+
+- Draw the whole frame every time, as without `"auto"`: the Painter compares all of it.
+- A new look, COLOUR or DIMMER is seen by itself: that frame is finished whole.
+- A picture on top that you redraw in place (the same surface) is not part of the compare: call
+  `p.changed_on_top()` after it changes (and `screen.changed(surf)` on the GPU path). A picture that moves, or a
+  new picture object, is seen by itself.
+- Still use the Pacer: `"auto"` saves the finish and the flip, not the drawing.
+- Use it for mostly still screens. Finding what changed costs about 3.5 ms a frame on the Brick, so a screen that
+  scrolls every frame is cheaper drawn whole (see [speed and battery](speed-and-battery.md)).
+
 ## Add a new look
 
 A look is a `Look` subclass with a `name`, a `title`, `PRESETS`, `map_colour()` and `finish()`. This one, from

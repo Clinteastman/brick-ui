@@ -17,7 +17,7 @@ A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, aarch64
 - a `Pacer` that draws only when something changed,
 - line pictures, big numbers, dials, shapes and pictures made of dots.
 
-brick-ui lays out at 1024 x 768 only (in 0.4.2); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
+brick-ui lays out at 1024 x 768 only (in 0.4.3); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
 
 ## The shape of every app
 
@@ -73,6 +73,12 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
   show. A picture on top that you redraw in place: `screen.changed(surf)`, not `screen.forget(surf)`.
   After a new look, COLOUR or DIMMER, draw the whole frame again and pass no `changed=` (colours are mapped as
   they are drawn).
+- **When the app draws the whole frame each time, does not track what changed, and the screen is mostly still**
+  (a menu, an idle player, a progress bar), pass `changed="auto"`. Not for a screen that scrolls every frame: the
+  check costs about 3.5 ms a frame on the Brick:
+  `screen.show(p, "auto")` (or `p.finish("auto")`). The Painter compares the frame with the last one, finishes
+  only the changed bands, and shows nothing when nothing changed. A picture on top redrawn in place (same object):
+  call `p.changed_on_top()` (and `screen.changed(surf)` on the GPU path).
 - **Draw with the house palette** from `brick_ui.style`: `INK` text, `DIM` second lines and help, `AMBER` the one
   accent (chosen item, titles, values that are on, warnings), `LINE` rules, `BG` black.
 - **Use the parts** (`parts.list_rows`, `parts.settings`, `parts.menu`, `parts.question`, `parts.toast`,
@@ -107,7 +113,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Don't put text in picture colours** (`BLUE`, `GREEN`, `RED`). They are for line pictures, chips and stripes.
 - **Don't do pixel-by-pixel work per frame**, and don't redo big dot pictures every frame.
 - **Don't save your app's own settings in the shared settings file.** Use your own file.
-- **Don't use another screen size.** brick-ui 0.4.2 lays out for 1024 x 768 (`style.W`, `style.H`).
+- **Don't use another screen size.** brick-ui 0.4.3 lays out for 1024 x 768 (`style.W`, `style.H`).
 
 ## The API you need most
 

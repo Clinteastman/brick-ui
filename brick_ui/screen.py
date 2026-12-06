@@ -49,6 +49,7 @@ class Screen:
         self.frame = None
         self.finish = None
         self._pictures: dict = {}
+        self._glow_owed = False  # changed="auto": a changed frame was shown, and its glow may be one made before it
         self._live: list = []  # the live pictures shown last frame (live.Shown)
         self._live_textures = weakref.WeakSet()  # LivePictures with a texture on this renderer (freed by close())
         self.real = None  # the display surface, software path at another size
@@ -127,19 +128,48 @@ class Screen:
         self.mode = "software"
         pygame.mouse.set_visible(False)
 
-    def show(self, p, changed=None) -> None:
+    def show(self, p, changed=None) -> bool:
         """Finish and show the frame the Painter p drew on self.surface. changed: the rects drawn since the last
         frame, if the app knows them; every pixel of each must have been drawn, and nothing outside them. GPU path:
         only those are sent (a strip of 100 rows costs 0.8 ms on the Brick against 2.9 ms for the whole frame).
-        Software path: the look redoes only what they affect (p.finish(changed)). None: the whole frame."""
+        Software path: the look redoes only what they affect (p.finish(changed)). None: the whole frame.
+
+        changed="auto": the app drew the whole frame, and the Painter finds what changed (p.finish("auto")). When
+        nothing did, nothing is finished, sent or shown. Returns False then, True when a frame was shown."""
+        auto = isinstance(changed, str)
         if self.mode == "software":
-            p.finish(changed)
+            if auto:
+                if not p.finish(changed):
+                    return False
+            else:
+                p.finish(changed)
             if self.real is not None:
                 self.real.fill((0, 0, 0))
                 pygame.transform.smoothscale(self.surface, self.box.size, self.real.subsurface(self.box))
             pygame.display.flip()
             self.shown_at = time.monotonic()
-            return
+            return True
+        if auto:
+            if changed != "auto":
+                raise ValueError("changed is None, a list of rects or \"auto\", not %r" % changed)
+            changed = p.auto(exact=False)  # the GPU does the look: only the changed bands are sent
+            if changed is False:
+                pending = {key for key, got in self._pictures.items() if got[2] is not None}
+                if self._glow_owed:
+                    # the GPU glow is redone every few frames: the first still frame after a change is shown once
+                    # more with its glow made from it, so no glow of an older frame stays
+                    p.look.changed()
+                    self._glow_owed = False
+                elif not any(id(getattr(thing, "surf", None)) in pending for thing in p.over):
+                    p.over.clear()
+                    p.kept.clear()
+                    return False
+                changed = []  # a picture on top was redrawn in place (changed()), or the glow is owed: show it
+            else:
+                self._glow_owed = True
+        else:
+            p.forget_auto()  # shown without "auto": the next "auto" frame starts whole
+            self._glow_owed = False
         self.compose(p, changed)
         wait = (self.hold_until or 0) - time.monotonic()
         if wait > 0:
@@ -147,6 +177,7 @@ class Screen:
         self.ready_at = time.monotonic()
         self.renderer.present()
         self.shown_at = time.monotonic()
+        return True
 
     def compose(self, p, changed=None) -> None:
         """The GPU part of show() without present(), for tests and screenshots."""
