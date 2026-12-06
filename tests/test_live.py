@@ -369,3 +369,27 @@ def test_one_live_picture_in_two_places():
         p.finish([])
     for at in ats:
         assert np.array_equal(box_of(s, at), reference(pic, 2))
+
+
+def test_live_pictures_restacked():
+    rng = random.Random(24)
+    one, two = noisy(rng, (100, 100)), noisy(rng, (100, 100))
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"), partial=True)
+    a, b = LivePicture(one), LivePicture(two)
+    p.fill()
+    a.draw(p, pygame.Rect(100, 100, 200, 200))
+    b.draw(p, pygame.Rect(200, 200, 200, 200))
+    p.finish()
+    at = b.draw(p, pygame.Rect(200, 200, 200, 200))  # the other order: a now on top
+    top = a.draw(p, pygame.Rect(100, 100, 200, 200))
+    p.finish([])
+    assert np.array_equal(box_of(s, top), reference(one, 2))
+    assert at.colliderect(top)
+
+
+def test_changed_takes_a_generator_for_both_paths():
+    lp = LivePicture(pygame.Surface((50, 50)))
+    lp._soft = lp._gpu = None
+    lp.changed(pygame.Rect(i, 0, 1, 1) for i in range(3))
+    assert len(lp._soft) == 3 and len(lp._gpu) == 3

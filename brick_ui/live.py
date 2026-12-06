@@ -68,6 +68,8 @@ class LivePicture:
 
     def changed(self, rects=None) -> None:
         """Parts of the picture changed in place: rects in the picture's own px, or None for all of it."""
+        if rects is not None:
+            rects = [pygame.Rect(r) for r in rects]  # once: both paths get them, even from a generator
         self._soft = _add(self._soft, rects)
         self._gpu = _add(self._gpu, rects)
 

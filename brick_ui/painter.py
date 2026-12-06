@@ -239,6 +239,7 @@ class Painter:
         if changed is not None:
             self.partial = True
         fresh = []  # live pictures not shown in this place last frame: all of the box is drawn
+        whole = []  # live pictures to put back all of: their order among the others changed
         overwritten = []  # where other things wrote on the frame this frame (a live picture covers them again)
         if rects is not None:
             before = [u for u, _at in self._under if not isinstance(u, pygame.Surface)]
@@ -246,6 +247,10 @@ class Painter:
                 if getattr(thing, "live", False) and not any(thing.same(u) for u in before):
                     fresh.append(thing)
                     rects.append(thing.bounds().clip(s.get_rect()))  # the frame under it drawn dark, all of it
+            now = [t for t in self.over if getattr(t, "live", False) and t not in fresh]
+            then = [u for u in before if any(u.same(t) for t in now)]
+            if any(not t.same(u) for t, u in zip(now, then)):
+                whole = now  # live pictures stacked in another order: each put back whole, in the new order
             for under, at in reversed(self._under):  # take last frame's things on top off again
                 if isinstance(under, pygame.Surface):
                     for piece in areas.minus(at, rects):
@@ -314,7 +319,7 @@ class Painter:
                 self._under.append((thing, at))
                 # where the look wrote, where the app drew this frame (drawn dark under the box), and where the
                 # things before it in p.over wrote
-                touched = None if thing in fresh or written is None else written + rects + overwritten
+                touched = None if thing in fresh or thing in whole or written is None else                     written + rects + overwritten
                 overwritten += thing.soft_parts(s, touched)
                 continue
             if at.w and at.h:
