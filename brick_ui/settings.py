@@ -159,11 +159,11 @@ def rows(s: Settings) -> list[tuple[str, str, str]]:
     """(name, value, what) rows for parts.settings(): LOOK, COLOUR, DIMMER, This app only."""
     cls = looks.LOOKS[s.look_name]
     return [
-        ("LOOK", cls.title, "How the screen looks. Left and right to change."),
+        ("LOOK", cls.title, "How the screen looks. Left, right to change."),
         ("COLOUR", cls.find_preset(s.colour()).title, "The colour of the light for this look."),
         ("DIMMER", "%d of %d" % (s.dimmer, looks.DIMMER_TOP),
          "%d is brightest. Lower saves battery." % looks.DIMMER_TOP),
-        ("This app only", "On" if s.app_only else "Off", "On: this app keeps its own look. Off: shared by all apps."),
+        ("This app only", "On" if s.app_only else "Off", "On: a look just for this app. Off: shared."),
     ]
 
 

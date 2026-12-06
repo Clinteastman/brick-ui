@@ -87,12 +87,13 @@ class Painter:
         return surf
 
     def text(self, x: int, y: int, text: str, font: Letters | int | None = None, colour=INK, right: bool = False,
-             centre: bool = False, middle: bool = False) -> int:
-        """Draws text with its top at y (or its middle, with middle=True). Returns its width."""
+             centre: bool = False, middle: bool = False, shown=None) -> int:
+        """Draws text with its top at y (or its middle, with middle=True). Returns its width. shown: the colour as
+        drawn, past the look (look.marked(..., True) for letters fully off on a lit dot-matrix bar)."""
         if not text:
             return 0
         font = self.letters(font)
-        surf = self.render(text, font, colour)
+        surf = self.render(text, font, colour, shown)
         if right:
             x -= surf.get_width()
         elif centre:
@@ -128,7 +129,10 @@ class Painter:
         dimmer (mark "bright"). rest: the edge the parts not chosen
         get (a key's LINE box), drawn round this one too when the look draws no edge of its own. With bar=False
         the edge is drawn in colour instead, so a card or item row with nothing to light up still shows it is
-        chosen."""
+        chosen.
+
+        A mark lasts until p.fill(), p.box() or p.finish(). Clear the frame with p.fill(), not the surface's own
+        fill(): a mark left from the last frame would draw the text under it as on the bar."""
         rect = pygame.Rect(rect)
         mark = self.look.mark
         if mark == "box":
