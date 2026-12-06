@@ -34,6 +34,8 @@ Each look also has:
 
 - **COLOUR presets** (`Look.PRESETS`), the first being the agreed one. See [colour.md](colour.md).
 - **A DIMMER** of 4 steps. See [dimmer.md](dimmer.md).
+- **A MESH**, VFD only: the hex mesh over the light, `bold` (the agreed one, 6 px, easiest to see) or `fine`
+  (4.5 px). Chosen in the shared settings; see [settings.md](settings.md).
 - `digits`: how `pictures.big_number()` draws numbers: `"lines"` (thin strokes) or `"segments"` (the VFD's
   7-segment counter).
 - `snap`: the look's dot grid in px (5 for the dot-matrix, 1 for the others). On a grid the Painter puts text,
@@ -63,7 +65,7 @@ if settings.press(display, cursor, button):    # the user changed LOOK, COLOUR o
 ```
 
 `display.apply()` keeps the same look object when only the DIMMER or COLOUR changed, so the VFD mesh or the dot
-masks are not made again. A layer you drew yourself in the old look's colours (`dots.layer()`) must be made again.
+masks are not made again (a new LOOK or MESH makes a new one). A layer you drew yourself in the old look's colours (`dots.layer()`) must be made again.
 
 ## Other functions
 

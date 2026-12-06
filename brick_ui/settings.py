@@ -1,11 +1,11 @@
-"""The display settings every app shares: LOOK, COLOUR (per look) and DIMMER, saved between runs.
+"""The display settings every app shares: LOOK, COLOUR (per look), DIMMER and MESH (VFD only), saved between runs.
 
 One file for all apps, so choosing VFD in one app shows VFD in the others:
 - On the Brick: /userdata/system/brick-ui/settings.json
 - On a PC: ~/.brick-ui/settings.json
 - BRICK_UI_SETTINGS (a file path) overrides both, for tests.
 
-    {"look": "vfd", "dimmer": 4, "colour": {"vfd": "bluegreen", "dotmatrix": "blue"},
+    {"look": "vfd", "mesh": "bold", "dimmer": 4, "colour": {"vfd": "bluegreen", "dotmatrix": "blue"},
      "apps": {"tapedeck": {"look": "dotmatrix"}}}
 
 An app may keep its own choice ("This app only"): its entry in "apps" wins over the shared one. The file is
@@ -15,9 +15,12 @@ keeps the name, so the newer app still finds it.
 
     s = settings.Settings("tapedeck")
     look = s.look()                     # made from the file
-    rows = settings.rows(s)             # (name, value, what) for parts.settings()
-    if settings.press(s, cursor, "right"):         # LOOK / COLOUR / DIMMER / This app only changed
+    rows = settings.rows(s)             # (name, value, what) for parts.settings(): the rows this look has
+    if settings.press(s, cursor, "right"):         # LOOK / COLOUR / DIMMER / MESH / This app only changed
         look = s.apply(look)            # same look object if only DIMMER or COLOUR changed
+
+The MESH row is there only while the look has a mesh (VFD), so count the shared rows with len(settings.rows(s)),
+not len(ROWS).
 """
 
 from __future__ import annotations
@@ -30,8 +33,8 @@ from . import looks
 
 BRICK = Path("/userdata/system/brick-ui/settings.json")
 PC = Path.home() / ".brick-ui" / "settings.json"
-KEYS = ("look", "dimmer", "colour")
-ROWS = ("LOOK", "COLOUR", "DIMMER", "This app only")
+KEYS = ("look", "mesh", "dimmer", "colour")
+ROWS = ("LOOK", "COLOUR", "DIMMER", "MESH", "This app only")  # every shared row; rows(s) has those for its look
 
 
 def path() -> Path:
@@ -91,8 +94,13 @@ class Settings:
         cls = looks.LOOKS[look_name]
         return cls.find_preset(name).name
 
+    @property
+    def mesh(self) -> str:
+        """The VFD mesh by name (looks.vfd.MESHES): the saved one if known, else the agreed one."""
+        return looks.vfd.mesh_name(self.get("mesh"))
+
     def look(self) -> looks.Look:
-        return looks.make(self.look_name, self.dimmer, self.colour())
+        return looks.make(self.look_name, self.dimmer, self.colour(), self.mesh)
 
     # ------------------------------------------------------------------ changing ---
     def reload(self) -> None:
@@ -116,15 +124,15 @@ class Settings:
         self.save()
 
     def set_app_only(self, on: bool) -> None:
-        """Keep this app's own LOOK, COLOUR and DIMMER (starting from what it shows now), or go back to the shared
-        ones."""
-        shown = (self.look_name, self.dimmer, {n: self.colour(n) for n in looks.READY})
+        """Keep this app's own LOOK, MESH, COLOUR and DIMMER (starting from what it shows now), or go back to the
+        shared ones."""
+        shown = (self.look_name, self.dimmer, {n: self.colour(n) for n in looks.READY}, self.mesh)
         self.reload()
         apps = self.data.get("apps")
         if not isinstance(apps, dict):
             apps = self.data["apps"] = {}
         if on and not self.app_only:
-            apps[self.app] = {"look": shown[0], "dimmer": shown[1], "colour": shown[2]}
+            apps[self.app] = {"look": shown[0], "dimmer": shown[1], "colour": shown[2], "mesh": shown[3]}
         elif not on:
             apps.pop(self.app, None)
         self.save()
@@ -145,9 +153,9 @@ class Settings:
             self.unsaved = True  # a read-only card: the choices hold in memory until the app quits
 
     def apply(self, look: looks.Look) -> looks.Look:
-        """The look the settings ask for: the same object with its DIMMER and COLOUR set if the LOOK is the same
-        (no mesh or dots made again), else a new one."""
-        if look.name != self.look_name:
+        """The look the settings ask for: the same object with its DIMMER and COLOUR set if the LOOK (and its MESH)
+        is the same (no mesh or dots made again), else a new one."""
+        if look.name != self.look_name or (look.MESHES and look.mesh_name != self.mesh):
             return self.look()
         look.set_dimmer(self.dimmer)
         look.set_colour(self.colour())
@@ -156,13 +164,16 @@ class Settings:
 
 # ---------------------------------------------------------------------- the shared settings rows ---
 def rows(s: Settings) -> list[tuple[str, str, str]]:
-    """(name, value, what) rows for parts.settings(): LOOK, COLOUR, DIMMER, This app only."""
+    """(name, value, what) rows for parts.settings(): LOOK, COLOUR, DIMMER, MESH (only for a look with a mesh: VFD),
+    This app only. MESH comes after DIMMER so the first three rows stay where they always were."""
     cls = looks.LOOKS[s.look_name]
+    mesh = [("MESH", looks.vfd.MESH_TITLES[s.mesh], "The mesh over the light. Bold stands out most.")]
     return [
         ("LOOK", cls.title, "How the screen looks. Left, right to change."),
         ("COLOUR", cls.find_preset(s.colour()).title, "The colour of the light for this look."),
         ("DIMMER", "%d of %d" % (s.dimmer, looks.DIMMER_TOP),
          "%d is brightest. Lower saves battery." % looks.DIMMER_TOP),
+        *(mesh if cls.MESHES else []),
         ("This app only", "On" if s.app_only else "Off", "On: a look just for this app. Off: shared."),
     ]
 
@@ -174,13 +185,16 @@ def _step(seq, current, way: int):
 
 
 def press(s: Settings, row: int, button: str) -> bool:
-    """Left, right or A on one of the rows() (row index). True if something changed: then look = s.apply(look)."""
+    """Left, right or A on one of the rows(s) (row index). True if something changed: then look = s.apply(look)."""
     way = {"left": -1, "right": 1, "a": 1}.get(button)
-    if way is None or not 0 <= row < len(ROWS):
+    shown = rows(s)
+    if way is None or not 0 <= row < len(shown):
         return False
-    name = ROWS[row]
+    name = shown[row][0]
     if name == "LOOK":
         s.set("look", _step(looks.READY, s.look_name, way))
+    elif name == "MESH":
+        s.set("mesh", _step(looks.LOOKS[s.look_name].MESHES, s.mesh, way))
     elif name == "COLOUR":
         s.set("colour", _step(looks.LOOKS[s.look_name].colours(), s.colour(), way))
     elif name == "DIMMER":

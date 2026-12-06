@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.6.0, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.6.2, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, 
                       pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.6.0"`.
+`brick_ui.__version__` is `"0.6.2"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -266,8 +266,9 @@ b.dirty(rect)               # behind changed in rect: re-bake that part
 
 ## brick_ui.looks
 
-- `make(name="plain", dimmer=DIMMER_TOP, colour=None)`: a look by name, at a DIMMER step and COLOUR (the agreed
-  one if None or unknown). An unknown name raises `ValueError`; a slot not built yet raises `NotReady`.
+- `make(name="plain", dimmer=DIMMER_TOP, colour=None, mesh=None)`: a look by name, at a DIMMER step and COLOUR (the
+  agreed one if None or unknown), and the MESH for a look that has one (VFD; others ignore it). An unknown name
+  raises `ValueError`; a slot not built yet raises `NotReady`.
   `looks.make("vfd", 3, "amber")`
 - `next_look(name)`: the next ready look, round to the first.
 - `next_dimmer(step)`: the next DIMMER step, round from 4 back to 1.
@@ -332,11 +333,12 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
 
 - `path()`: the settings file in use: `BRICK_UI_SETTINGS`, else `BRICK` (`/userdata/system/brick-ui/settings.json`)
   on the Brick, else `PC` (`~/.brick-ui/settings.json`).
-- `rows(s)`: the shared settings rows `(name, value, what)` for `parts.settings()`: LOOK, COLOUR, DIMMER, This app
-  only.
-- `press(s, row, button)`: left, right or A on row `row` (an index into `ROWS`). True if something changed.
+- `rows(s)`: the shared settings rows `(name, value, what)` for `parts.settings()`: LOOK, COLOUR, DIMMER, MESH
+  (only while the look has a mesh: VFD), This app only. Count them with `len(settings.rows(s))`.
+- `press(s, row, button)`: left, right or A on row `row` (an index into `rows(s)`). True if something changed.
   `if settings.press(display, cursor, "right"): look = display.apply(look)`
-- `ROWS`: the shared rows' names. `KEYS`: `("look", "dimmer", "colour")`.
+- `ROWS`: every shared row's name (MESH among them; `rows(s)` has the ones for its look). `KEYS`:
+  `("look", "mesh", "dimmer", "colour")`.
 
 ### `Settings(app, file=None)`
 
@@ -345,6 +347,7 @@ The shared settings, read from `file` (default `path()`). `app` names your app f
 - `look_name` (property): the look to show; plain if this copy does not know the saved one.
 - `dimmer` (property): the DIMMER step, always valid.
 - `colour(look_name=None)`: the COLOUR preset name for a look (default: the current look).
+- `mesh` (property): the VFD mesh by name (`looks.vfd.MESHES`), always valid; kept when another look is shown.
 - `app_only` (property): True when this app keeps its own choice.
 - `get(key)`: a raw value from where this app reads (its own entry or the shared one).
 - `look()`: a new look made from the file.
@@ -661,13 +664,18 @@ You do not call these from an app. They are listed for people working on a look.
 
 ### brick_ui.looks.vfd
 
-- `Vfd(dimmer, colour)`: the VFD look. Adds `make_glow(surface)` (the glow of a frame plus the glass),
+- `Vfd(dimmer, colour, mesh=None)`: the VFD look, with the hex mesh `mesh` (`MESHES`: `"bold"`, the agreed one, or
+  `"fine"`; `mesh_name` says which). A new mesh is a new look: the mesh is made once for it. Adds `make_glow(surface)` (the glow of a frame plus the glass),
   `glow_every` (3: the glow is worked out every third frame), `glass_colour()` and `wire_light()` (the glass and
   the wires' own light at this DIMMER step) and `ghost` (unlit segments, dimmed with the rest).
 - `light_level(rgb)`: how brightly a colour lights, and whether it is warm.
 - `phosphor(level, warm, light=1.0, lit=PHOSPHOR, accent=WARM)`: the colour a segment glows at a level.
-- `mesh_tile()`, `mesh_for(w, h)`: the hex mesh, made once a run. `mesh_rows()`: how many rows it takes to repeat.
-  `mesh_across()`: how many holes across it takes to repeat in whole px (1, or 2 when `MESH_PITCH` is a half, as 4.5).
+- `MESHES`: the meshes by name, `(px between holes, light through the wire)`: bold `(6, 0.15)`, fine `(4.5, 0.15)`.
+  `MESH`: the agreed one (`"bold"`). `MESH_TITLES`: their names on the settings screen. `mesh_name(mesh)`: the
+  mesh by name, the agreed one for None or an unknown name.
+- `mesh_tile(mesh=None)`, `mesh_for(w, h, mesh=None)`: the hex mesh, made once a run. `mesh_rows(mesh=None)`: how
+  many rows it takes to repeat. `mesh_across(mesh=None)`: how many holes across it takes to repeat in whole px (1,
+  or 2 for a pitch of a half, as fine's 4.5).
 - `CHECK_MAX`, `CHECK_MEAN`: how far the native core's finish may be from the pygame one (its self-check and tests).
 - `tiled(tile, w, h)`: a tile repeated over w x h.
 - `glass_surface(w, h, glass=GLASS)`: the glass behind the segments.

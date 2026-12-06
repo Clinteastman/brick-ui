@@ -38,7 +38,7 @@ def main() -> None:
         now = time.monotonic()
         pairs = [pair for event in pacer.events() for pair in keys.feed(event, now)] + keys.repeats(now)
         for button in inputs.presses(pairs):
-            shared = len(settings.ROWS)  # LOOK, COLOUR, DIMMER, This app only
+            shared = len(settings.rows(display))  # LOOK, COLOUR, DIMMER, MESH (VFD only), This app only
             if button in ("quit", "b"):
                 running = False
             elif button in ("up", "down"):

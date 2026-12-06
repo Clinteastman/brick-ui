@@ -83,7 +83,7 @@ class VfdFinish(Finish):
 
         w, h = size
         self.v = vfd
-        mesh, self.mean = vfd.mesh_for(w, h)
+        mesh, self.mean = vfd.mesh_for(w, h, look.mesh_name)
         self.mesh = from_surface(renderer, mesh, smooth=False)
         self.mesh.blend_mode = MOD
         self.steps = []  # halvings: 1/2, 1/4, 1/8 (near), 1/16, 1/32 (far)

@@ -44,7 +44,7 @@ def test_this_app_only(tmp_path):
     settings.press(a, 0, "right")
     assert make(tmp_path, "tapedeck").look_name == "vfd"  # shared change does not reach it
     b = make(tmp_path, "tapedeck")
-    settings.press(b, 3, "a")  # back to shared
+    settings.press(b, 4, "a")  # back to shared (it shows VFD, which has the MESH row)
     assert make(tmp_path, "tapedeck").look_name == "dotmatrix"
 
 
@@ -88,7 +88,7 @@ def test_env_path(tmp_path, monkeypatch):
 def test_rows_and_other_buttons(tmp_path):
     s = make(tmp_path)
     r = settings.rows(s)
-    assert [n for n, _v, _w in r] == list(settings.ROWS)
+    assert [n for n, _v, _w in r] == [n for n in settings.ROWS if n != "MESH"]  # plain has no mesh
     assert r[0][1] == "Plain" and r[3][1] == "Off"
     assert not settings.press(s, 0, "b") and not settings.press(s, 9, "right")
     assert not (tmp_path / "s").exists()  # nothing written for nothing changed
@@ -114,7 +114,7 @@ def test_app_only_keeps_every_looks_colour(tmp_path):
     s.set("look", "dotmatrix")
     s.set("colour", "red")
     s.set("look", "vfd")
-    settings.press(s, 3, "a")
+    settings.press(s, 4, "a")  # VFD has the MESH row, so This app only is the fifth
     s.set("look", "dotmatrix")
     assert s.app_only and s.colour() == "red"
     assert not list((tmp_path / "s").glob("*.tmp"))
@@ -131,5 +131,47 @@ def test_unwritable_file_keeps_choices_in_memory(tmp_path, monkeypatch):
     s.set("dimmer", 2)
     s.set("colour", "amber")
     assert (s.look_name, s.dimmer, s.colour()) == ("vfd", 2, "amber")
-    settings.press(s, 3, "a")
+    settings.press(s, 4, "a")
     assert s.app_only and s.look_name == "vfd"
+
+
+def test_mesh_row_only_for_vfd_and_shared(tmp_path):
+    a = make(tmp_path, "fm1")
+    assert "MESH" not in [n for n, _v, _w in settings.rows(a)]
+    a.set("look", "vfd")
+    r = settings.rows(a)
+    assert [n for n, _v, _w in r] == list(settings.ROWS)
+    assert r[3][:2] == ("MESH", "Bold") and a.mesh == "bold" and a.look().mesh_name == "bold"
+    assert settings.press(a, 3, "right")  # MESH: Bold -> Fine
+    b = make(tmp_path, "tapedeck")
+    assert b.mesh == "fine" and b.look().mesh_name == "fine"
+    assert json.loads((tmp_path / "s" / "settings.json").read_text())["mesh"] == "fine"
+    a.set("look", "dotmatrix")
+    assert "MESH" not in [n for n, _v, _w in settings.rows(a)] and a.mesh == "fine"  # kept for when VFD is back
+
+
+def test_mesh_change_makes_a_new_look(tmp_path):
+    s = make(tmp_path)
+    s.set("look", "vfd")
+    look = s.look()
+    settings.press(s, 1, "right")  # COLOUR: same object
+    assert s.apply(look) is look
+    settings.press(s, 3, "left")  # MESH: a new look (the mesh is made once for a look)
+    new = s.apply(look)
+    assert new is not look and new.mesh_name == "fine" and new.preset.name == look.preset.name
+
+
+def test_bad_mesh_is_the_agreed_one(tmp_path):
+    f = tmp_path / "settings.json"
+    for bad in ("huge", 5, None, []):
+        f.write_text(json.dumps({"look": "vfd", "mesh": bad}))
+        s = settings.Settings("fm1", f)
+        assert s.mesh == "bold" and s.look().mesh_name == "bold"
+
+
+def test_app_only_keeps_its_mesh(tmp_path):
+    a = make(tmp_path, "fm1")
+    a.set("look", "vfd")
+    settings.press(a, 4, "a")  # fm1: this app only (VFD: the fifth row)
+    settings.press(a, 3, "right")  # its own mesh: Fine
+    assert make(tmp_path, "fm1").mesh == "fine" and make(tmp_path, "tapedeck").mesh == "bold"

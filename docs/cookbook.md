@@ -76,7 +76,7 @@ app only" rows, then a setting of the app's own.
 <!-- from examples/settings_screen.py -->
 ```python
         for button in inputs.presses(pairs):
-            shared = len(settings.ROWS)  # LOOK, COLOUR, DIMMER, This app only
+            shared = len(settings.rows(display))  # LOOK, COLOUR, DIMMER, MESH (VFD only), This app only
             if button in ("quit", "b"):
                 running = False
             elif button in ("up", "down"):
