@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.3.0, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.3.1, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, Painter, draw_keyboard, dots, fonts, 
                       pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.3.0"`.
+`brick_ui.__version__` is `"0.3.1"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -32,6 +32,8 @@ p = Painter(screen, settings.Settings("my-app").look())
 Text:
 
 - `font(size)`: the `Letters` at a pixel size. 2, 3 and 4 are kept; others are made each call.
+- `letters(font)`: the letters at a size (or a `Letters`) as this look draws them, on its dot grid if it has one.
+  `text`, `width`, `fit` and `wrap` all use it, so a width is always the width drawn.
 - `c(colour)`: the colour as the look shows it.
 - `render(text, font, colour)`: the text as a surface, kept for the next frame (up to 2000 kept).
 - `text(x, y, text, font=None, colour=INK, right=False, centre=False, middle=False)`: draws text with its top at y
@@ -158,9 +160,11 @@ What the Painter draws on top of the look (`p.over`). Each has `soft(surface)` (
 - `next_look(name)`: the next ready look, round to the first.
 - `next_dimmer(step)`: the next DIMMER step, round from 4 back to 1.
 - `combinations()`: yields every `(look, colour, dimmer)`.
-- `contrast(a, b)`: the WCAG contrast ratio of two colours, 1 to 21. `looks.contrast(INK, BG)`
+- `contrast(a, b, flare=WCAG_FLARE)`: the WCAG contrast ratio of two colours, 1 to 21. `flare` is the room's
+  light on the screen: `WCAG_FLARE` (0.05, a lit room) or `DARK_FLARE` (0.005, a dark room, for the lower DIMMER
+  steps). `looks.contrast(INK, BG)`
 - `LOOKS`: name to class (`plain`: `Look`, `vfd`: `Vfd`, `dotmatrix`: `DotMatrix`). `READY`: the built names.
-- `DIMMER_STEPS` (`{1: 0.45, 2: 0.6, 3: 0.78, 4: 1.0}`), `DIMMER_TOP` (4), `READABLE` (3.0).
+- `DIMMER_STEPS` (`{1: 0.3, 2: 0.5, 3: 0.72, 4: 1.0}`), `DIMMER_TOP` (4), `READABLE` (3.0).
 - `NotReady`: a `ValueError` for a look with a slot but not built yet.
 - `Preset(name, title, lit, accent, unlit=(0, 0, 0), gap=(0, 0, 0), glass=(0, 0, 0))`: one COLOUR (frozen
   dataclass). See [colour.md](colour.md).
@@ -173,12 +177,14 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
 - `find_preset(name)` (class method): the preset by name; the first for an unknown name.
 - `colours()` (class method): the preset names. `looks.Vfd.colours()`
 - `light` (property): the DIMMER step's light, 0 to 1.
-- `factor(brightness)`: how much the DIMMER takes down a part of this brightness (0 to 1).
+- `flare` (property): the room light contrast is worked out with: `WCAG_FLARE` at the top step, `DARK_FLARE` below.
+- `factor(brightness)`: how much the DIMMER takes down a part of this brightness (0 to 1): the step's light, the
+  same for every part.
 - `set_dimmer(step)`, `set_colour(name)`: change in place; clears the colour cache and calls `changed()`.
 - `colour(colour)`: the colour as the look draws it (kept after the first time). The Painter calls it.
 - `map_colour(rgb)`: works out one colour. Override it in a new look.
-- `floored(make, f, text=True)`: the DIMMER factor `f`, raised just enough that `make(f)` keeps 3:1 contrast. Use
-  it in `map_colour()`.
+- `floored(make, f, text=True)`: the DIMMER factor `f`, raised just enough that `make(f)` keeps 3:1 contrast
+  against the background as shown at this step (with `flare`). Use it in `map_colour()`.
 - `through(drawn)`: about how a drawn colour ends up once finished (for contrast checks). Override it if your
   `finish()` darkens.
 - `shown(rgb)`: a house colour as it ends up on screen.
@@ -367,7 +373,9 @@ Big numbers:
 - `line_number(p, x, y, text, height, colour, right=False)`: thin-line digits. `number_width(text, height)`.
 - `seven_segments(p, x, y, text, height, colour, right=False, places=3)`: a 7-segment counter with ghost 8s.
   `counter_width(text, height, places=3)`.
-- `segment_shapes(x, y, w, h, t)`: one slanted digit's segments as polygons, by letter `a` to `g`.
+- `segment_shapes(x, y, w, h, t)`: one slanted digit's segments as polygons (long pointed hexagons), by letter `a`
+  to `g`. `DIGIT_W`, `DIGIT_GAP`, `SEGMENT_T`: a digit's width, the gap between digits and a segment's thickness,
+  as shares of the counter's height.
 - `DIGITS`, `SEGMENTS`: the strokes and segments of each digit.
 
 Dials:
@@ -417,9 +425,10 @@ The palette and spacing sheet.
 
 ## brick_ui.fonts
 
-- `Letters(scale)`: the pixel letters at one size, with the parts of a pygame `Font` the Painter uses:
+- `Letters(scale, grid=1)`: the pixel letters at one size, with the parts of a pygame `Font` the Painter uses:
   `size(text)`, `get_height()`, `render(text, colour)`, and `fallback()` (DejaVu Sans at scale x 8, for text the
-  letters cannot show).
+  letters cannot show). `grid`: a dot grid in px, so every letter pixel covers whole dots. `on(grid)`: the same
+  letters on a grid (kept).
 - `font(px, bold=False)`: DejaVu Sans at px, made once.
 - `find_font(bold=False)`: the path of DejaVu Sans, or whatever pygame finds close. `FONT_DIRS`: where it looks.
 
@@ -429,9 +438,11 @@ The 5 x 7 capitals, digits and punctuation.
 
 - `plain(text)`: the text in letters the alphabet has (capitals, accents dropped, curly quotes made plain), or
   None if it cannot be written.
-- `width(text, scale)`: how wide.
-- `render(text, scale, colour)`: a surface. Pass text through `plain()` first.
-- `GLYPHS`, `SWAP`.
+- `width(text, scale, grid=1)`, `height(scale, grid=1)`: how big.
+- `render(text, scale, colour, grid=1)`: a surface. Pass text through `plain()` first. On a grid (dot-matrix: 4)
+  sizes from the grid up keep their size with each letter pixel on whole dots; smaller sizes use the 3 x 5
+  `DOT_GLYPHS`, one dot a pixel (16 px a letter, 20 px tall).
+- `GLYPHS`, `DOT_GLYPHS`, `SWAP`.
 
 ## Inside the looks
 
@@ -442,11 +453,13 @@ You do not call these from an app. They are listed for people working on a look.
 - `luminance(rgb)`: relative luminance, for `contrast()`.
 - `ROLES`: the house colours checked for contrast (text, dim text, accent, rule). `NEEDS`: the least each needs.
 - `TEXT_FROM`: colours this bright or brighter count as text and are kept readable.
+- `WCAG_FLARE`, `DARK_FLARE`: the room light used for contrast at the top DIMMER step and below it.
 
 ### brick_ui.looks.vfd
 
-- `Vfd(dimmer, colour)`: the VFD look. Adds `make_glow(surface)` (the glow of a frame plus the glass) and
-  `glow_every` (3: the glow is worked out every third frame).
+- `Vfd(dimmer, colour)`: the VFD look. Adds `make_glow(surface)` (the glow of a frame plus the glass),
+  `glow_every` (3: the glow is worked out every third frame), `glass_colour()` and `wire_light()` (the glass and
+  the wires' own light at this DIMMER step) and `ghost` (unlit segments, dimmed with the rest).
 - `light_level(rgb)`: how brightly a colour lights, and whether it is warm.
 - `phosphor(level, warm, light=1.0, lit=PHOSPHOR, accent=WARM)`: the colour a segment glows at a level.
 - `mesh_tile()`, `mesh_for(w, h)`: the hex mesh, made once a run.
@@ -461,7 +474,8 @@ You do not call these from an app. They are listed for people working on a look.
 - `DotMatrix(dimmer, colour)`: the dot-matrix look. Adds `bright()` (the backlight at this DIMMER step, raised to
   keep contrast) and `dot(level, f=None)` (the colour of a dot lit this much).
 - `dot_level(rgb)`: how lit the dots for a colour are, 0 to 1.
-- `dot_tile()`, `mask_for(w, h)`: the dot mask, made once.
-- `backlight(w, h)`: the backlight, brightest in the middle.
-- Tuning constants: `PITCH` (4 px a dot), `DOT_GAP`, `GLOW`, `BACKLIGHT_EDGE`, `TEXT_MAX`, `DIM_FLOOR`,
-  `LIFT_FROM`, `DIMMER_CURVE`.
+- `dot_cover()`: how much of each pixel of one dot is dot. `dot_tile(gap=False)`, `mask_for(w, h, gap=False)`: the
+  dot mask (or the gap mask), made once.
+- `backlight(w, h)`: the backlight, brightest in the middle. `mid(colour)`: a colour in the middle of it.
+- Tuning constants: `PITCH` (4 px a dot), `GLOW`, `BACKLIGHT_MID`, `BACKLIGHT_EDGE`, `TEXT_MAX`, `DIM_FLOOR`,
+  `LIFT_FROM`.

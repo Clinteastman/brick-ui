@@ -20,7 +20,7 @@ Or let Screen pick the GPU (SDL renderer) and fall back to software by itself:
 Apps keep a pinned copy of this package (tools/sync.py writes it, with VENDORED.json saying which version).
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 from . import dots, fonts, inputs, looks, ontop, pacer, parts, pictures, pixelfont, screen, settings, style  # noqa: E402
 from .hold import Hold  # noqa: E402
