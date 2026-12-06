@@ -272,3 +272,43 @@ def test_gpu_appears_on_a_partial_frame(gpu_screen):
     gpu_screen.compose(p, changed=[])
     assert np.abs(box_of(gpu_screen.grab(), at) - reference(pic, 2)).max() <= 1
     assert gpu_screen.surface.get_at(at.center)[:3] == (0, 0, 0)
+
+
+@pytest.mark.parametrize("name", ["plain", "vfd"])
+def test_app_drawing_over_the_box_is_covered_again(name):
+    """A changed rect overlapping the box (the app redrew there) is drawn dark under it, then covered again."""
+    rng = random.Random(14)
+    pic = noisy(rng)
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make(name), partial=True)
+    lp = LivePicture(pic)
+    base(p)
+    at = lp.draw(p, BOX)
+    p.finish()
+    over = pygame.Rect(100, 300, 200, 100)  # half on the box, the picture itself unchanged there
+    p.rect((200, 200, 200), over)
+    lp.draw(p, BOX)
+    p.finish([over, BOX])  # the box in changed too: no harm
+    assert np.array_equal(box_of(s, at), reference(pic, 3))
+
+
+@pytest.mark.parametrize("kind", ["perpixel", "surface", "colorkey"])
+def test_shown_opaque_whatever_the_alpha(kind, gpu_screen):
+    flags = pygame.SRCALPHA if kind == "perpixel" else 0
+    pic = pygame.Surface((10, 10), flags, 32)
+    pic.fill((255, 0, 0, 0) if kind == "perpixel" else (255, 0, 0))
+    if kind == "surface":
+        pic.set_alpha(0)
+    elif kind == "colorkey":
+        pic.set_colorkey((255, 0, 0))
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"))
+    p.fill()
+    at = LivePicture(pic).draw(p, pygame.Rect(0, 0, 20, 20))
+    p.finish()
+    assert s.get_at(at.center)[:3] == (255, 0, 0)
+    q = Painter(gpu_screen.surface, looks.make("plain"))
+    q.fill()
+    LivePicture(pic).draw(q, pygame.Rect(0, 0, 20, 20))
+    gpu_screen.compose(q)
+    assert gpu_screen.grab().get_at(at.center)[:3] == (255, 0, 0)

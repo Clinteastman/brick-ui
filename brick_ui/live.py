@@ -93,10 +93,13 @@ class LivePicture:
         bounds = self.picture.get_rect()
         rects = [bounds] if pending is True else areas.merge(areas.clipped(pending, bounds), tight=True)
         v = round(255 * light)
+        # shown opaque: a picture with alpha or a colour key is added onto black (which copies its colours, its
+        # alpha ignored, as on the GPU path) rather than blended
+        clear = self.picture.get_alpha() is not None or self.picture.get_colorkey() is not None
         out = []
         for r in rects:
             small = pygame.Surface(r.size, 0, self._big)  # in the big surface's layout, so scale can write into it
-            small.blit(self.picture, (0, 0), r)
+            small.blit(self.picture, (0, 0), r, special_flags=pygame.BLEND_RGB_ADD if clear else 0)
             if v < 255:
                 blend_fill(small, (v, v, v), pygame.BLEND_MULT)  # dimmed small: 1/k^2 of the pixels
             big = scale_rect(r, k)

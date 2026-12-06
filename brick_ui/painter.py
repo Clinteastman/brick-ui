@@ -308,7 +308,8 @@ class Painter:
                 # a live picture covers its box, so nothing under it is kept: only its changed parts and where the
                 # look wrote over it are put back (no copy of the whole box a frame)
                 self._under.append((thing, at))
-                thing.soft_parts(s, None if thing in fresh else written)
+                # where the look wrote, and where the app drew this frame (drawn dark under the box)
+                thing.soft_parts(s, None if thing in fresh or written is None else written + rects)
                 continue
             if at.w and at.h:
                 self._under.append((s.subsurface(at).copy(), at))
