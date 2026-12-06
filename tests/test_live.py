@@ -312,3 +312,60 @@ def test_shown_opaque_whatever_the_alpha(kind, gpu_screen):
     LivePicture(pic).draw(q, pygame.Rect(0, 0, 20, 20))
     gpu_screen.compose(q)
     assert gpu_screen.grab().get_at(at.center)[:3] == (255, 0, 0)
+
+
+def test_overlapping_live_pictures_keep_their_order():
+    """Two live pictures overlapping, only the lower one changing: the upper one still covers it (software)."""
+    rng = random.Random(21)
+    low, high = noisy(rng, (100, 100)), noisy(rng, (100, 100))
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"), partial=True)
+    a, b = LivePicture(low), LivePicture(high)
+    p.fill()
+    a.draw(p, pygame.Rect(100, 100, 200, 200))
+    top = b.draw(p, pygame.Rect(200, 200, 200, 200))
+    p.finish()
+    for _ in range(3):
+        a.changed(scribble(low, rng, n=8))  # the lower one changes under the upper one
+        a.draw(p, pygame.Rect(100, 100, 200, 200))
+        b.draw(p, pygame.Rect(200, 200, 200, 200))
+        p.finish([])
+    assert np.array_equal(box_of(s, top), reference(high, 2))
+
+
+def test_live_picture_covers_a_thing_on_top_drawn_before_it():
+    rng = random.Random(22)
+    pic = noisy(rng, (100, 100))
+    card = pygame.Surface((60, 60))
+    card.fill((250, 250, 0))
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"), partial=True)
+    lp = LivePicture(pic)
+    p.fill()
+    p.picture(card, pygame.Rect(80, 80, 60, 60))  # on top, before the live picture: under it where they overlap
+    at = lp.draw(p, pygame.Rect(100, 100, 200, 200))
+    p.finish()
+    for _ in range(2):
+        p.picture(card, pygame.Rect(80, 80, 60, 60))
+        lp.draw(p, pygame.Rect(100, 100, 200, 200))
+        p.finish([])
+    assert np.array_equal(box_of(s, at), reference(pic, 2))
+
+
+def test_one_live_picture_in_two_places():
+    rng = random.Random(23)
+    pic = noisy(rng, (100, 100))
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make("plain"), partial=True)
+    lp = LivePicture(pic)
+    p.fill()
+    boxes = (pygame.Rect(0, 100, 200, 200), pygame.Rect(500, 100, 200, 200))
+    for box in boxes:
+        lp.draw(p, box)
+    p.finish()
+    for _ in range(3):
+        lp.changed(scribble(pic, rng))
+        ats = [lp.draw(p, box) for box in boxes]
+        p.finish([])
+    for at in ats:
+        assert np.array_equal(box_of(s, at), reference(pic, 2))

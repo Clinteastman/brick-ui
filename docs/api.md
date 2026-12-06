@@ -512,9 +512,11 @@ Functions and the rest:
 - `uploads(pending, bounds)`: the rects to send to a texture for these changes: merged, and the box round them all
   when that leaves more than `MAX_UPLOADS` (2; each upload costs about 1 ms on the Brick).
 - `scale_rect(r, k)`: `r` made `k` times bigger.
-- `Shown(picture, k, at, light)`: a live picture on top for one frame (in `p.over`; `draw()` makes it). Besides
-  `soft(surface)`, `gpu(screen)` and `bounds()` it has `under(surface, rects)` (the frame under it drawn dark),
-  `soft_parts(surface, written)` (only what changed and what the look wrote) and `same(other)`.
+- `Shown(picture, k, at, light, batch=None)`: a live picture on top for one frame (in `p.over`; `draw()` makes
+  it). Besides `soft(surface)`, `gpu(screen)` and `bounds()` it has `under(surface, rects)` (the frame under it
+  drawn dark), `soft_parts(surface, touched)` (only what changed and where something else wrote over it this
+  frame; returns the rects it wrote) and `same(other)`. One picture drawn in several places in a frame shares that
+  frame's changes between them (`batch`).
 - `MAX_UPLOADS` (2), `MAX_PENDING` (64: more changed rects waiting than this redo the whole picture).
 
 ## brick_ui.dots

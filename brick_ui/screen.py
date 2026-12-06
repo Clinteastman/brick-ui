@@ -179,6 +179,7 @@ class Screen:
             self._picture(surf, False).draw(dstrect=rect)
         for thing in p.over:
             thing.gpu(self)
+        p.frames = getattr(p, "frames", 0) + 1
         p.over.clear()
         p.kept.clear()
 

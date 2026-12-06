@@ -59,6 +59,9 @@ class LivePicture:
         self._gpu = True  # changes not yet in the texture (GPU path)
         self._big = None  # the picture scaled up and dimmed (software path)
         self._big_key = None  # (k, light) the big surface was made for
+        # this frame's changes, shared by every place it is drawn this frame: [painter frame, changes, worked
+        # out, rects redone]
+        self._batch = None
         self._tex = None  # the texture (GPU path) and the renderer it belongs to
         self._renderer = None
         self.uploads = 0  # texture uploads so far (to check merging)
@@ -76,18 +79,31 @@ class LivePicture:
         """Show the picture in box, as big as a whole-number scale lets it, centred, on top of the look. Returns
         where it goes."""
         k, at = self.place(box)
-        p.over.append(Shown(self, k, at, p.look.light))
+        frame = (id(p), getattr(p, "frames", 0))
+        if self._batch is None or self._batch[0] != frame:
+            self._batch = [frame, self._soft, False, []]  # the changes since the last frame, for every place
+            self._soft = None
+        p.over.append(Shown(self, k, at, p.look.light, self._batch))
         return at
 
     # ---- software path
-    def _bring_big(self, k: int, light: float, like: pygame.Surface) -> list[pygame.Rect] | None:
-        """Bring the big surface up to date. Returns the rects redone (in the big surface's px), None for all."""
+    def _bring_big(self, k: int, light: float, like: pygame.Surface, batch) -> list[pygame.Rect] | None:
+        """Bring the big surface up to date with a frame's changes (batch, see draw()). Returns the rects redone
+        this frame (in the big surface's px), None for all; the same for every place it is drawn this frame."""
         size = (self.picture.get_width() * k, self.picture.get_height() * k)
         if self._big is None or self._big.get_size() != size or self._big_key != (k, light):
             self._big = pygame.Surface(size, 0, like)
             self._big_key = (k, light)
-            self._soft = True
-        pending, self._soft = self._soft, None
+            batch[2], batch[1] = False, True
+        if batch[2]:
+            return batch[3]
+        pending = batch[1]
+        batch[2] = True
+        batch[3] = self._scale(pending, k, light)
+        return batch[3]
+
+    def _scale(self, pending, k: int, light: float) -> list[pygame.Rect] | None:
+        """Scale (and dim) the changed parts into the big surface. Returns the rects redone, None for all."""
         if not pending:
             return []
         bounds = self.picture.get_rect()
@@ -143,8 +159,9 @@ class Shown:
 
     live = True
 
-    def __init__(self, picture: LivePicture, k: int, at: pygame.Rect, light: float):
+    def __init__(self, picture: LivePicture, k: int, at: pygame.Rect, light: float, batch=None):
         self.picture, self.k, self.at, self.light = picture, k, at, light
+        self.batch = batch if batch is not None else [None, True, False, []]
 
     def bounds(self) -> pygame.Rect:
         return pygame.Rect(self.at)
@@ -166,23 +183,25 @@ class Shown:
 
     def soft(self, s: pygame.Surface) -> None:
         """All of it onto s (a whole frame, or into the frame under a box: Painter.darken)."""
-        self.picture._bring_big(self.k, self.light, s)
+        self.picture._bring_big(self.k, self.light, s, self.batch)
         s.blit(self.picture._big, self.at)
 
-    def soft_parts(self, s: pygame.Surface, touched) -> None:
-        """Onto s only where it is needed: what changed in the picture, and where the look wrote over the box this
-        frame (touched: rects, or None for all of the frame)."""
-        redone = self.picture._bring_big(self.k, self.light, s)
+    def soft_parts(self, s: pygame.Surface, touched) -> list[pygame.Rect]:
+        """Onto s only where it is needed: what changed in the picture, and where something else wrote over the
+        box this frame (touched: rects, or None for all of the frame). Returns the rects it wrote."""
+        redone = self.picture._bring_big(self.k, self.light, s, self.batch)
         if touched is None or redone is None:
             s.blit(self.picture._big, self.at)
-            return
+            return [pygame.Rect(self.at)]
         parts = [r.move(self.at.topleft) for r in redone]
         for r in touched:
             r = r.clip(self.at)
             if r.w and r.h:
                 parts.append(r)
-        for r in areas.merge(parts, tight=True):
+        parts = areas.merge(parts, tight=True)
+        for r in parts:
             s.blit(self.picture._big, r, r.move(-self.at.x, -self.at.y))
+        return parts
 
     def gpu(self, screen) -> None:
         t = self.picture.texture(screen.renderer)

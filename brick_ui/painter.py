@@ -41,6 +41,7 @@ class Painter:
         # a partial frame can follow. Pass partial=True if the app will pass changed=; the first finish(changed)
         # sets it too, but that first partial frame must have been drawn whole.
         self.partial = partial
+        self.frames = 0  # frames finished (live pictures share one frame's changes between their placements)
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
 
     def font(self, size: int) -> Letters:
@@ -238,6 +239,7 @@ class Painter:
         if changed is not None:
             self.partial = True
         fresh = []  # live pictures not shown in this place last frame: all of the box is drawn
+        overwritten = []  # where other things wrote on the frame this frame (a live picture covers them again)
         if rects is not None:
             before = [u for u, _at in self._under if not isinstance(u, pygame.Surface)]
             for thing in self.over:
@@ -248,6 +250,7 @@ class Painter:
                 if isinstance(under, pygame.Surface):
                     for piece in areas.minus(at, rects):
                         s.blit(under, piece, piece.move(-at.x, -at.y))
+                        overwritten.append(piece)
                 elif not any(under.same(thing) for thing in self.over):
                     # a live picture gone (or moved): what was under it was drawn dark, so the look redoes it so
                     pieces = areas.minus(at, rects)
@@ -297,6 +300,7 @@ class Painter:
         for surf, at in kept:
             self._under.append((s.subsurface(at).copy(), at))
             s.blit(surf, at)
+            overwritten.append(at)
         bounds = s.get_rect()
         if rects is not None and not _takes_changed(look):
             rects = None  # an app's own look finished the whole frame
@@ -308,12 +312,16 @@ class Painter:
                 # a live picture covers its box, so nothing under it is kept: only its changed parts and where the
                 # look wrote over it are put back (no copy of the whole box a frame)
                 self._under.append((thing, at))
-                # where the look wrote, and where the app drew this frame (drawn dark under the box)
-                thing.soft_parts(s, None if thing in fresh or written is None else written + rects)
+                # where the look wrote, where the app drew this frame (drawn dark under the box), and where the
+                # things before it in p.over wrote
+                touched = None if thing in fresh or written is None else written + rects + overwritten
+                overwritten += thing.soft_parts(s, touched)
                 continue
             if at.w and at.h:
                 self._under.append((s.subsurface(at).copy(), at))
+                overwritten.append(at)
             thing.soft(s)
+        self.frames += 1
         self.over.clear()
         self.kept.clear()
 
