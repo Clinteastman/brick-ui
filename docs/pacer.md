@@ -76,4 +76,4 @@ The Brick's screen runs at 60 Hz. brick-ui does not draw at 60 unless the app as
 - `Pacer(clock=...)`: pass your own clock for tests.
 - `Pacer(screen=...)`: anything with `mode`, `refresh`, `shown_at` and `ready_at` (a `Screen`, or a fake in tests).
 
-A working example: [`examples/playing_screen.py`](../examples/playing_screen.py).
+A working example: [`examples/glass_shell.py`](../examples/glass_shell.py).

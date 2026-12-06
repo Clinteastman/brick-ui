@@ -10,7 +10,6 @@ it. Apps draw their screens once; the look does the rest.
 | Plain | VFD | Dot-matrix |
 |---|---|---|
 | ![The home screen in the plain look](gallery/plain/home.png) | ![The home screen in the VFD look](gallery/vfd/home.png) | ![The home screen in the dot-matrix look](gallery/dotmatrix/home.png) |
-| ![A screen drawn in dots, plain](gallery/plain/dots.png) | ![A screen drawn in dots, VFD](gallery/vfd/dots.png) | ![A screen drawn in dots, dot-matrix](gallery/dotmatrix/dots.png) |
 
 Every COLOUR at every DIMMER step: [plain](gallery/plain/colours.png), [VFD](gallery/vfd/colours.png),
 [dot-matrix](gallery/dotmatrix/colours.png). Every screen part in every look is in [`gallery/`](gallery/).
@@ -85,7 +84,6 @@ More examples, each runnable on a desktop or the Brick:
 | [`examples/hello.py`](examples/hello.py) | The smallest app. |
 | [`examples/list_app.py`](examples/list_app.py) | A long list with paging, a detail screen, a question, a toast. |
 | [`examples/settings_screen.py`](examples/settings_screen.py) | The shared LOOK, COLOUR and DIMMER rows, plus a setting of the app's own. |
-| [`examples/playing_screen.py`](examples/playing_screen.py) | A cassette in dots, turning reels, a counter, a colour picture on top, frame pacing. |
 | [`examples/custom_look.py`](examples/custom_look.py) | A new look, tried out from an app. |
 | [`examples/glass_shell.py`](examples/glass_shell.py) | A clear shell over a background (glass), `Screen`, and partial frames. |
 | [`examples/live_screen.py`](examples/live_screen.py) | A small screen streamed live, shown 3 times as big with `LivePicture`. |
@@ -143,7 +141,7 @@ overwritten unless you pass `--force`. See [docs/vendoring.md](docs/vendoring.md
   [buttons](docs/inputs.md), [dots](docs/dots.md), [pictures](docs/pictures.md),
   [frame pacing](docs/pacer.md), [glass](docs/glass.md), [speed and battery](docs/speed-and-battery.md).
 - [docs/api.md](docs/api.md): every public function and class.
-- [docs/cookbook.md](docs/cookbook.md): a list screen, a settings screen, a playing screen, a clear shell with
+- [docs/cookbook.md](docs/cookbook.md): a list screen, a settings screen, a clear shell with
   partial frames, a screen streamed live, a new look, a new COLOUR.
 - [docs/design-rules.md](docs/design-rules.md): the rules every look and screen keeps.
 - [docs/llm-guide.md](docs/llm-guide.md) and [llms.txt](llms.txt): one read for a language model writing a

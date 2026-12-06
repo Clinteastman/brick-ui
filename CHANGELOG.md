@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The now-playing screen is gone from the gallery, the docs and `llms.txt`, with `examples/playing_screen.py`
+  and its cookbook recipe: no app used it. `tools/bench.py` still draws it as the `playing` load, so old numbers
+  still compare.
+
 ## 0.5.0 (December 2026)
 
 - **Dot-matrix reads as dots on the Brick**: one dot every 5 px (204 x 153, was 4 px and 256 x 192), each a hard
