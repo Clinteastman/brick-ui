@@ -12,13 +12,13 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = sorted([ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "CHANGELOG.md", ROOT / "llms.txt"] +
                list((ROOT / "docs").glob("*.md")))
 MODULES = ["dots", "fonts", "hold", "inputs", "keyboard", "looks", "looks.base", "looks.vfd", "looks.dotmatrix",
-           "pacer", "painter", "parts", "pictures", "pixelfont", "settings", "style", "screen", "gpu", "ontop"]
+           "pacer", "painter", "parts", "pictures", "pixelfont", "settings", "style", "screen", "gpu", "ontop", "glass"]
 
 
 def test_the_pages_are_there():
     names = {page.name for page in PAGES}
     for name in ("api.md", "cookbook.md", "design-rules.md", "llm-guide.md", "looks.md", "colour.md", "dimmer.md",
-                 "settings.md", "parts.md", "inputs.md", "dots.md", "pictures.md", "pacer.md",
+                 "settings.md", "parts.md", "inputs.md", "dots.md", "pictures.md", "pacer.md", "glass.md",
                  "speed-and-battery.md", "llms.txt", "CONTRIBUTING.md", "CHANGELOG.md"):
         assert name in names
 

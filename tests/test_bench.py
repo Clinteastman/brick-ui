@@ -18,3 +18,9 @@ def test_power_runs_and_the_pacer_sleeps_when_idle(capsys):
 
 def test_p95():
     assert bench.p95(range(1, 101)) == 95
+
+
+def test_glass_bench_runs(capsys):
+    assert bench.main(["--headless", "--glass", "--budget", "50"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("| clear |") >= 1 and out.count("| smoked |") >= 1

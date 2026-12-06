@@ -21,6 +21,8 @@ These pages describe brick-ui 0.4.0. Start with the [main README](../README.md) 
 - [pictures.md](pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), line pictures, big
   numbers, dials and gauges.
 - [dots.md](dots.md): shapes and pictures drawn as dots.
+- [glass.md](glass.md): what is behind, seen through thick glass or clear plastic (a cassette shell, cover glass,
+  a lens): bent, softened, tinted, baked once and re-baked by parts.
 
 ## Making apps well
 

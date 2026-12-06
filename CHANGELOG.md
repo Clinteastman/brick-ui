@@ -17,6 +17,19 @@
 - The VFD glow and the dot-matrix glow are grown with that `up` (pixel centres where they were; the edge one
   pixel shorter), so a part of the glow can be redone exactly.
 - **Bench**: `tape` and `tape-colour` screens, like Tape Deck's playing screen, passing `changed=`.
+- **Glass**: `brick_ui.glass` shows what is behind thick glass or clear plastic (a cassette shell, cover glass, a
+  CRT's bulge, a lens). A greyscale height map's slope bends the view; its thickness adds blur, tint, haze and a
+  faint ghost of the second face; steep edges darken and catch the light. The view is baked once and re-baked by
+  dirty rects, spread over frames within a per-frame budget (`b.work(ms)`), and shown with `p.glass(b, at)` on
+  both the CPU and GPU paths. numpy is optional and makes the bake 3.5 to 5 times cheaper. `glass.slab()` and `glass.dome()` make height
+  maps. `tools/glass_maps.py` turns a 16-bit height map into a shift map (`Glass(shift=...)`), keeping fine
+  moulding 8 bits would lose; `fresnel_map=`, `reflect=`, `blur_amount=` and `haze_colour=None` (toward the mean)
+  match Tape Deck's shells. `tools/bench.py --glass` measures it; the Brick's numbers are in `bench/` and `docs/glass.md`.
+- Glass, tuned against a real clear shell: thick parts bend more (`tools/glass_maps.py --thickness`), `frost=`
+  blurs and hazes stippled plastic, `--dimple` makes the stipple's bumps scramble what is behind, and `sheen=`
+  adds soft diagonal reflections (`glass.bands()`), the bumps' highlights (`glass_maps.facets()`) and light caught by
+  the edges (`glass_maps.glints()`).
+- Gallery: a `glass` scene.
 
 ## 0.4.0 (December 2026)
 

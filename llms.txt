@@ -23,6 +23,7 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [The settings file](docs/settings.md): where it lives, what is in it, the shared settings rows
 - [Pictures](docs/pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), line pictures, big numbers, dials
 - [Dots](docs/dots.md): shapes and pictures made of dots, layers
+- [Glass](docs/glass.md): what is behind, seen through thick glass or plastic (`glass.Glass`, `p.glass`), baked once and re-baked by parts
 - [Speed and battery](docs/speed-and-battery.md): the rules and the measured numbers
 
 ## Examples
