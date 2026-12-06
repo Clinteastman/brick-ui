@@ -277,12 +277,15 @@ def test_bands_make_soft_diagonal_light():
     assert max(values) > 100 and min(values) == 0 and len(values) > 10  # bands, with soft edges
 
 
-@pytest.mark.parametrize("rect", [(0, 0, 8, 8), (37, 91, 61, 13), (200, 30, 30, 30)])
-def test_a_part_rebaked_matches_a_whole_bake_with_frost(rect):
+@pytest.mark.parametrize("rect, blurs", [((0, 0, 8, 8), (3, 4)), ((37, 91, 61, 13), (3, 4)),
+                                         ((200, 30, 30, 30), (3, 4)), ((37, 91, 61, 13), (7, 5)),
+                                         ((0, 120, 40, 40), (15, 16))])
+def test_a_part_rebaked_matches_a_whole_bake_with_frost(rect, blurs):
     behind = stripes()
     frost = glass.slab(SIZE, edge=10, top=255)
-    g = glass.Glass(glass.slab(SIZE, edge=30), frost=frost, frost_blur=4, sheen=glass.bands(SIZE), **ALL)
-    assert g.halo == 2 * 12  # blur 3 and frost 4: whole steps of both
+    opts = dict(ALL, blur=blurs[0])
+    g = glass.Glass(glass.slab(SIZE, edge=30), frost=frost, frost_blur=blurs[1], sheen=glass.bands(SIZE), **opts)
+    assert g.halo == 3 * sum(blurs)  # each blur's own reach, not a common multiple of the two
     b = g.bake(behind)
     b.finish()
     behind.fill((0, 255, 0), rect)

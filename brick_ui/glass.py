@@ -377,10 +377,10 @@ class Glass:
             self.frost_keep = _looked_up(fr, self.size, _colours(lambda b: [255 - b] * 3))
         else:
             self.frost_blur = 0
-        # effect tiles: whole steps of every blur, so each blur's grid is the same in every tile, and the same halo
-        k = math.lcm(max(1, self.blur), max(1, self.frost_blur))
-        self.halo = 2 * k if k > 1 else 0
-        self.tile = (-(-TILE[0] // k) * k, -(-TILE[1] // k) * k)
+        # each blur works on its own part round a tile, on a grid of its own steps fixed to the picture (so a part
+        # re-baked is the same as a whole bake), reaching about 3 steps out: the frost round the blur's part
+        self.halo = (3 * self.blur if self.blur > 1 else 0) + (3 * self.frost_blur if self.frost_blur > 1 else 0)
+        self.tile = TILE
         # how far round a part its effects read the bent view: the blur's halo and the ghost's move
         self.margin = self.halo + max(abs(v) for v in self.ghost_offset) * (self.ghost > 0)
 
@@ -599,9 +599,10 @@ class Bake:
         and each is worked on with the same halo round it, so a part re-baked comes out the same as a whole bake."""
         g = self.glass
         t = cell.clip(r)
-        e = cell.inflate(2 * g.halo, 2 * g.halo)  # past the picture's edge it is black
         k = g.blur
-        eff = _plain(e.size)
+        rb = _on_grid(cell, k) if g.soft_mult is not None else cell  # what the blur reads
+        e = _on_grid(rb, g.frost_blur) if g.frost_in is not None else rb  # what the frost reads (all of e)
+        eff = _plain(e.size)  # past the picture's edge it is black
         eff.fill((0, 0, 0))
         eff.blit(self.stage, (0, 0), e)
         mul, add = pygame.BLEND_RGB_MULT, pygame.BLEND_RGB_ADD
@@ -620,15 +621,25 @@ class Bake:
             eff.blit(g.frost_keep, (0, 0), e, special_flags=mul)
             eff.blit(fz, (0, 0), special_flags=add)
         if g.soft_mult is not None:
-            soft = pygame.transform.smoothscale(pygame.transform.smoothscale(eff, (e.w // k, e.h // k)), e.size)
-            soft.blit(g.soft_mult, (0, 0), e, special_flags=mul)
-            eff.blit(g.sharp_mult, (0, 0), e, special_flags=mul)
-            eff.blit(soft, (0, 0), special_flags=add)
+            at = (rb.x - e.x, rb.y - e.y)
+            part = eff.subsurface((at, rb.size))
+            soft = pygame.transform.smoothscale(pygame.transform.smoothscale(part, (rb.w // k, rb.h // k)), rb.size)
+            soft.blit(g.soft_mult, (0, 0), rb, special_flags=mul)
+            eff.blit(g.sharp_mult, at, rb, special_flags=mul)
+            eff.blit(soft, at, special_flags=add)
         elif g.mult is not None:
             eff.blit(g.mult, (0, 0), e, special_flags=mul)
         if self.add is not None:
             eff.blit(self.add, (0, 0), e, special_flags=add)
         self.next.blit(eff, t, t.move(-e.x, -e.y))
+
+
+def _on_grid(r: pygame.Rect, q: int) -> pygame.Rect:
+    """r grown by 2 steps of q each way, then out to whole steps of q from the picture's corner: what a blur by q
+    (shrunk by q and grown back) reads to get r right, the same wherever r is."""
+    x0, y0 = (r.x - 2 * q) // q * q, (r.y - 2 * q) // q * q
+    x1, y1 = -(-(r.right + 2 * q) // q) * q, -(-(r.bottom + 2 * q) // q) * q
+    return pygame.Rect(x0, y0, x1 - x0, y1 - y0)
 
 
 def _forget_dimmed(surf) -> None:
