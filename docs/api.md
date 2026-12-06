@@ -195,9 +195,12 @@ Chips, items, cards:
   trend="", picture=None, faded=False, starred=False)` (dataclass).
 - `thumb(p, item, box)`: the item's picture, or its name on a dark field of its colour.
 - `item_row(p, item, y, on)`: one item as a row. Returns its height (`ROW_SHUT` 104, `ROW_OPEN` 196).
-- `item_rows(p, items, sel, top=TOP, bottom=BOTTOM)`: items as rows. Returns how many fit.
+- `item_rows(p, items, sel, top=TOP, bottom=BOTTOM, first=0, total=None)`: items as rows. Returns how many fit.
+  For a long list pass only a window: `first` is its place in the whole list, `total` the whole size, `sel` a
+  place in the whole list; the window should reach that many rows either side of `sel`.
 - `item_card(p, item, box, on)`: one item as a card.
-- `item_cards(p, items, sel, cols=2, rows=1, top=TOP, bottom=BOTTOM)`: a page of cards.
+- `item_cards(p, items, sel, cols=2, rows=1, top=TOP, bottom=BOTTOM, first=0, total=None)`: a page of cards.
+  `first` and `total` as for `item_rows`; the window should hold `sel`'s page.
 
 The first screen:
 

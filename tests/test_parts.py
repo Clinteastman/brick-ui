@@ -228,3 +228,51 @@ def test_item_rows_keep_the_chosen_one_in_a_short_list(screen, monkeypatch):
         drawn.clear()
         parts.item_rows(p, its, sel, top=96, bottom=346)
         assert (its[sel].name, True) in drawn
+
+
+def test_item_rows_count_the_whole_list_from_a_window(screen, monkeypatch):
+    drawn, notes = [], []
+    real = parts.item_row
+    monkeypatch.setattr(parts, "item_row", lambda p, item, y, on: drawn.append((item.name, on)) or real(p, item, y, on))
+    monkeypatch.setattr(parts, "more_note", lambda p, above, below, *a, **k: notes.append((above, below)))
+    its = gallery.items()
+    p = Painter(screen)
+    whole = [its[i % len(its)] for i in range(1144)]
+    fits = parts.item_rows(p, whole, 500)
+    full_drawn, full_note = list(drawn), notes[-1]
+    drawn.clear()
+    first = 500 - fits
+    parts.item_rows(p, whole[first:500 + fits], 500, first=first, total=1144)
+    assert drawn == full_drawn  # the same rows as from the whole list
+    assert notes[-1] == full_note and sum(full_note) == 1144 - len(full_drawn)
+
+
+def test_item_cards_page_the_whole_list_from_a_window(screen, monkeypatch):
+    drawn, pages = [], []
+    real = parts.item_card
+    monkeypatch.setattr(parts, "item_card",
+                        lambda p, item, box, on: drawn.append((item.name, on)) or real(p, item, box, on))
+    its = gallery.items()
+    p = Painter(screen)
+    real_text = p.text
+
+    def text(x, y, words, *a, **k):
+        if " of " in words:
+            pages.append(words)
+        return real_text(x, y, words, *a, **k)
+
+    monkeypatch.setattr(p, "text", text)
+    whole = [its[i % len(its)] for i in range(1144)]
+    parts.item_cards(p, whole[500:504], 501, cols=2, rows=2, first=500, total=1144)
+    assert len(drawn) == 4 and drawn[1][1] and pages[-1] == "126 of 286"
+
+
+def test_vfd_set_colour_keeps_the_glass_when_the_colour_is_the_same():
+    look = looks.make("vfd")
+    look.prepare((W, H))
+    glass = look.glass
+    look.set_colour(look.preset.name)
+    assert look.glass is glass
+    other = [n for n in look.colours() if n != look.preset.name][0]
+    look.set_colour(other)
+    assert look.glass is not glass

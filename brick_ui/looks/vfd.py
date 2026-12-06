@@ -194,8 +194,9 @@ class Vfd(Look):
         self._size = (w, h)
 
     def set_colour(self, name: str) -> None:
+        old = self.preset
         super().set_colour(name)
-        if self._size:
+        if self._size and self.preset != old:
             self.glass = glass_surface(max(1, self._size[0] // NEAR_SHRINK), max(1, self._size[1] // NEAR_SHRINK),
                                        self.preset.glass)
 
