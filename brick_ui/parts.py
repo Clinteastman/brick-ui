@@ -290,7 +290,8 @@ def item_rows(p: Painter, items: list[Item], sel: int, top: int = TOP, bottom: i
     if not items:
         return fits
     sel = max(0, min(sel, len(items) - 1))
-    first = min(max(0, sel - 1), max(0, len(items) - fits))
+    first = min(max(0, sel - (1 if fits > 1 else 0)), max(0, len(items) - fits))
+    first = max(first, sel - fits + 1)  # the chosen item is always one of the rows drawn
     y, last = top, first
     for i in range(first, min(len(items), first + fits)):
         on = i == sel

@@ -216,3 +216,15 @@ def test_a_box_over_the_screen_covers_pictures(screen):
     parts.menu(p, "Menu", [("One", "On")], 0)
     p.finish()
     assert screen.get_at((W // 2, H // 2))[:3] != (200, 40, 40)
+
+
+def test_item_rows_keep_the_chosen_one_in_a_short_list(screen, monkeypatch):
+    drawn = []
+    real = parts.item_row
+    monkeypatch.setattr(parts, "item_row", lambda p, item, y, on: drawn.append((item.name, on)) or real(p, item, y, on))
+    its = gallery.items()[:3]
+    p = Painter(screen)
+    for sel in range(3):
+        drawn.clear()
+        parts.item_rows(p, its, sel, top=96, bottom=346)
+        assert (its[sel].name, True) in drawn
