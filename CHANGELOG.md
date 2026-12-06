@@ -17,6 +17,12 @@
 - The native core's self-check runs at both meshes; the C finish costs the same at any mesh size.
 - `MESH_PITCH` and `MESH_WIRE` are gone (each mesh has its own, in `MESHES`).
 
+## 0.6.1 (December 2026)
+
+- `parts.settings(..., bottom=)`: where the rows must end, for an app that draws something under them (Tape
+  Deck's mini bar). The rows close up to fit (no closer than `SETTING_STEP_MIN`); on a dot grid, rows that do not
+  all fit above it with their help show only the chosen row's. The default, `BOTTOM`, changes nothing.
+
 ## 0.6.0 (December 2026)
 
 - **Native core** (`brick_ui.native`, [docs/native.md](docs/native.md)): the looks' pixel work in C, one small
