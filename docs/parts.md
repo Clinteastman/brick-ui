@@ -39,8 +39,8 @@ parts.settings(p, [("Sleep", "Never", "When the screen goes dark."), ("Sounds", 
 ```
 
 Each row is `(name, value, what it does)`. The value is amber when on and DIM when it is "Off", "Never" or "Open".
-Row spacing shrinks when there are more rows. For the shared LOOK, COLOUR and DIMMER rows, use
-`settings.rows(display)` (see [settings.md](settings.md)).
+Row spacing shrinks when there are more rows. For the shared LOOK, COLOUR, DIMMER and MESH rows, use
+`settings.shown(display)` (see [settings.md](settings.md)).
 
 ## Boxes over the screen
 

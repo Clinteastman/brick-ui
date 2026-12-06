@@ -58,16 +58,19 @@ made again. Only a new LOOK or a new MESH makes a new object. After it, set `p.l
 brick-ui gives the rows for a settings screen, and handles the buttons on them:
 
 ```python
-rows = settings.rows(display)           # LOOK, COLOUR, DIMMER, (MESH,) This app only: (name, value, what it does)
+rows = settings.shown(display)          # LOOK, COLOUR, DIMMER, (MESH,) This app only: (name, value, what it does)
 parts.settings(p, rows, cursor)
 
-if settings.press(display, cursor, button):     # left, right or A on row `cursor`; True if it changed
+if settings.press_row(display, rows[cursor][0], button):  # left, right or A on that row; True if it changed
     look = display.apply(look)
 ```
 
 The MESH row is there only while the look is VFD, so the number of shared rows changes with the look: add rows of
-your own after `len(settings.rows(display))` of them, worked out each time (not `len(settings.ROWS)`, which counts
-every shared row there can be). A full screen is in
+your own after `len(settings.shown(display))` of them, worked out each time.
+
+Before 0.6.2 there were four fixed rows: `settings.rows(display)`, `len(settings.ROWS)` and
+`settings.press(display, index, button)` still give and press those four (no MESH), so an app written that way
+keeps working; move it to `shown()` and `press_row()` to offer MESH. A full screen is in
 [`examples/settings_screen.py`](../examples/settings_screen.py) and in
 [cookbook.md](cookbook.md#a-settings-screen).
 

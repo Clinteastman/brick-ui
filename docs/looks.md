@@ -58,7 +58,7 @@ colours, on top of the look, like a printed label in front of the display. See [
 ## Changing the look while the app runs
 
 ```python
-if settings.press(display, cursor, button):    # the user changed LOOK, COLOUR or DIMMER
+if settings.press_row(display, name, button):  # the user changed LOOK, COLOUR, DIMMER or MESH
     look = display.apply(look)                 # the same object if only COLOUR or DIMMER changed
     p.look = look
     pacer.set_look(look)

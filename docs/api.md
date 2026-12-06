@@ -333,12 +333,13 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
 
 - `path()`: the settings file in use: `BRICK_UI_SETTINGS`, else `BRICK` (`/userdata/system/brick-ui/settings.json`)
   on the Brick, else `PC` (`~/.brick-ui/settings.json`).
-- `rows(s)`: the shared settings rows `(name, value, what)` for `parts.settings()`: LOOK, COLOUR, DIMMER, MESH
-  (only while the look has a mesh: VFD), This app only. Count them with `len(settings.rows(s))`.
-- `press(s, row, button)`: left, right or A on row `row` (an index into `rows(s)`). True if something changed.
-  `if settings.press(display, cursor, "right"): look = display.apply(look)`
-- `ROWS`: every shared row's name (MESH among them; `rows(s)` has the ones for its look). `KEYS`:
-  `("look", "mesh", "dimmer", "colour")`.
+- `shown(s)`: the shared settings rows `(name, value, what)` for `parts.settings()`: LOOK, COLOUR, DIMMER, MESH
+  (only while the look has a mesh: VFD), This app only. Its length changes with the look: count it each time.
+- `press_row(s, name, button)`: left, right or A on the `shown(s)` row called `name`. True if something changed.
+  `if settings.press_row(display, rows[cursor][0], "right"): look = display.apply(look)`
+- `rows(s)`, `press(s, row, button)`: the four fixed rows of before (`ROWS`: LOOK, COLOUR, DIMMER, This app only,
+  no MESH), pressed by index, for apps that count `len(settings.ROWS)`. New screens use `shown()`.
+- `ROWS`: the four fixed rows' names. `KEYS`: `("look", "mesh", "dimmer", "colour")`.
 
 ### `Settings(app, file=None)`
 

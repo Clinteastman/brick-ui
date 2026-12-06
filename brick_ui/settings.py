@@ -15,12 +15,13 @@ keeps the name, so the newer app still finds it.
 
     s = settings.Settings("tapedeck")
     look = s.look()                     # made from the file
-    rows = settings.rows(s)             # (name, value, what) for parts.settings(): the rows this look has
-    if settings.press(s, cursor, "right"):         # LOOK / COLOUR / DIMMER / MESH / This app only changed
+    rows = settings.shown(s)            # (name, value, what) for parts.settings(): the rows this look has
+    if settings.press_row(s, rows[cursor][0], "right"):   # LOOK / COLOUR / DIMMER / MESH / This app only changed
         look = s.apply(look)            # same look object if only DIMMER or COLOUR changed
 
-The MESH row is there only while the look has a mesh (VFD), so count the shared rows with len(settings.rows(s)),
-not len(ROWS).
+shown() has a MESH row only while the look has a mesh (VFD), so its length changes with the look. rows() and
+press(s, index) are the four fixed rows of before (LOOK, COLOUR, DIMMER, This app only, as ROWS), for apps that
+count rows by index.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from . import looks
 BRICK = Path("/userdata/system/brick-ui/settings.json")
 PC = Path.home() / ".brick-ui" / "settings.json"
 KEYS = ("look", "mesh", "dimmer", "colour")
-ROWS = ("LOOK", "COLOUR", "DIMMER", "MESH", "This app only")  # every shared row; rows(s) has those for its look
+ROWS = ("LOOK", "COLOUR", "DIMMER", "This app only")  # rows(): the four fixed rows; shown() adds MESH for VFD
 
 
 def path() -> Path:
@@ -163,9 +164,10 @@ class Settings:
 
 
 # ---------------------------------------------------------------------- the shared settings rows ---
-def rows(s: Settings) -> list[tuple[str, str, str]]:
+def shown(s: Settings) -> list[tuple[str, str, str]]:
     """(name, value, what) rows for parts.settings(): LOOK, COLOUR, DIMMER, MESH (only for a look with a mesh: VFD),
-    This app only. MESH comes after DIMMER so the first three rows stay where they always were."""
+    This app only. MESH comes after DIMMER so the first three rows stay where they always were. Change one with
+    press_row(s, name, button)."""
     cls = looks.LOOKS[s.look_name]
     mesh = [("MESH", looks.vfd.MESH_TITLES[s.mesh], "The mesh over the light. Bold stands out most.")]
     return [
@@ -178,6 +180,12 @@ def rows(s: Settings) -> list[tuple[str, str, str]]:
     ]
 
 
+def rows(s: Settings) -> list[tuple[str, str, str]]:
+    """The four fixed rows (ROWS: LOOK, COLOUR, DIMMER, This app only), as before MESH, for apps that press rows by
+    index (press()). New screens use shown(), which has MESH for VFD."""
+    return [row for row in shown(s) if row[0] in ROWS]
+
+
 def _step(seq, current, way: int):
     seq = list(seq)
     i = seq.index(current) if current in seq else 0
@@ -185,12 +193,18 @@ def _step(seq, current, way: int):
 
 
 def press(s: Settings, row: int, button: str) -> bool:
-    """Left, right or A on one of the rows(s) (row index). True if something changed: then look = s.apply(look)."""
-    way = {"left": -1, "right": 1, "a": 1}.get(button)
-    shown = rows(s)
-    if way is None or not 0 <= row < len(shown):
+    """Left, right or A on one of the four fixed rows() (row index into ROWS). True if something changed: then
+    look = s.apply(look)."""
+    if not 0 <= row < len(ROWS):
         return False
-    name = shown[row][0]
+    return press_row(s, ROWS[row], button)
+
+
+def press_row(s: Settings, name: str, button: str) -> bool:
+    """Left, right or A on a shown() row, by its name. True if something changed: then look = s.apply(look)."""
+    way = {"left": -1, "right": 1, "a": 1}.get(button)
+    if way is None or name not in [n for n, _v, _w in shown(s)]:
+        return False
     if name == "LOOK":
         s.set("look", _step(looks.READY, s.look_name, way))
     elif name == "MESH":
@@ -199,6 +213,6 @@ def press(s: Settings, row: int, button: str) -> bool:
         s.set("colour", _step(looks.LOOKS[s.look_name].colours(), s.colour(), way))
     elif name == "DIMMER":
         s.set("dimmer", _step(sorted(looks.DIMMER_STEPS), s.dimmer, way))
-    else:
+    else:  # This app only
         s.set_app_only(not s.app_only)
     return True

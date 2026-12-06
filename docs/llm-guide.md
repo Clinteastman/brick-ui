@@ -90,7 +90,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Handle `"quit"`.** It comes from Start + Select, Esc, or closing the window.
 - **Show button hints** on every screen with `p.footer([...])`.
 - **Take the look from the shared settings** (`settings.Settings("my-app").look()`), and offer the shared rows
-  (`settings.rows(display)`, `settings.press(...)`) on your settings screen.
+  (`settings.shown(display)`, `settings.press_row(...)`) on your settings screen.
 - **After the look changes:** `look = display.apply(look)`, then `p.look = look` and `pacer.set_look(look)`.
 - **Show colour pictures with `p.picture(img, box)`.** They keep their true colours on top of the look. Make the
   picture once and pass the same object every frame.
@@ -127,7 +127,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 | fit or wrap text | `p.fit(text, width)`, `p.wrap(text, width)` |
 | a list | `fits = parts.list_rows(p, [Row(label, sub, right)], sel)` |
 | settings rows | `parts.settings(p, [(name, value, what)], cursor)` |
-| the shared display rows | `settings.rows(display)`, `settings.press(display, row, button)` |
+| the shared display rows | `settings.shown(display)`, `settings.press_row(display, name, button)` |
 | a menu, question, toast | `parts.menu(p, title, [(label, value)], sel)`, `parts.question(p, text)`, `parts.toast(p, msg)` |
 | why a list is empty | `parts.empty(p, text, error=False)` |
 | text blocks with labels | `parts.sections(p, [(text, colour)], x, y, width, bottom)` |
