@@ -1,0 +1,42 @@
+# brick-ui
+
+> A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, Python 3.12, pygame 2.5.2, 1024 x 768). Apps draw through a Painter, use shared screen parts, and show in the display look the user picked (plain, VFD or dot-matrix, each with COLOUR presets and a 4-step DIMMER). MIT licence.
+
+Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.draw` on the screen; end every frame with `p.finish()` then `pygame.display.flip()`; use the `Pacer` so a still screen draws nothing; take the look from `settings.Settings("my-app").look()`; show colour pictures with `p.picture()`; never edit an app's vendored copy of `brick_ui`. The library draws at 1024 x 768 only in version 0.2.0.
+
+## Start here
+
+- [LLM guide](docs/llm-guide.md): one read with the API, conventions, do's and don'ts, and a full worked app
+- [README](README.md): what it is, hardware, quick start, install, vendoring
+- [API reference](docs/api.md): every public function and class, with arguments and short examples
+- [Cookbook](docs/cookbook.md): a list screen, a settings screen, a playing screen, a new look, a new COLOUR preset
+
+## Features
+
+- [The Painter](docs/painter.md): text, shapes, title, button hints, pictures
+- [Parts](docs/parts.md): lists, settings rows, menus, questions, toasts, chips, items, cards, the first screen, keyboard
+- [Buttons](docs/inputs.md): button names, PC keys, repeats, Start + Select, logo taps, hold to confirm
+- [Frame pacing](docs/pacer.md): draw only when something changed
+- [Looks](docs/looks.md): plain, VFD, dot-matrix, and how a look works
+- [COLOUR](docs/colour.md): each look's presets
+- [DIMMER](docs/dimmer.md): 4 steps, 3:1 contrast floor
+- [The settings file](docs/settings.md): where it lives, what is in it, the shared settings rows
+- [Pictures](docs/pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), line pictures, big numbers, dials
+- [Dots](docs/dots.md): shapes and pictures made of dots, layers
+- [Speed and battery](docs/speed-and-battery.md): the rules and the measured numbers
+
+## Examples
+
+- [hello.py](examples/hello.py): the smallest app
+- [list_app.py](examples/list_app.py): a list with paging, detail, question and toast
+- [settings_screen.py](examples/settings_screen.py): the shared LOOK, COLOUR and DIMMER rows
+- [playing_screen.py](examples/playing_screen.py): dots, turning reels, a counter, a colour picture, the Pacer
+- [custom_look.py](examples/custom_look.py): a new look
+
+## Optional
+
+- [Design rules](docs/design-rules.md): the rules every look and screen keeps
+- [Vendoring](docs/vendoring.md): a pinned copy of brick-ui in each app, with tools/sync.py
+- [Contributing](CONTRIBUTING.md): tests, gallery, contrast bar, adding a look, pull request review
+- [Changelog](CHANGELOG.md)
+- [Contrast report](gallery/contrast.md): every look x COLOUR x DIMMER
