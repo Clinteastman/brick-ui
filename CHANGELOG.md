@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (the version is set when it merges: 0.6.0 if the native core takes 0.5.0)
+## 0.5.0 (December 2026)
 
 - **Dot-matrix reads as dots on the Brick**: one dot every 5 px (204 x 153, was 4 px and 256 x 192), each a hard
   4 px square with a 1 px dark gap (half-lit corners), and no glow. On the Brick's 400 ppi screen the old soft,
@@ -14,7 +14,11 @@
   up the 5 x 7 one with each pixel `max(1, round(size / grid))` dots square (`pixelfont.dots_a_pixel`). Text is
   bigger than in plain, so long lines are cut sooner. Button hints keep whole-dot gaps.
 - **Cheaper**: the finish no longer halves the frame, smooths it or adds a glow. On a PC the dot-matrix finish of
-  a whole frame went from 1.0 to 0.6 ms (median); Brick numbers to follow.
+  a whole frame went from 1.0 to 0.6 ms (median). On the Brick (CPU path, `tools/bench.py --headless`, median of
+  two rounds) the finish of a whole frame went from about 31 to 18.5 ms and a whole frame from 36 to 39 ms down to
+  26 to 30 ms (list, home, playing); all moving with `"auto"` from 41.4 to 33.8 ms. `"auto"` frames that change
+  little cost about the same as before (still 7.8 to 10.2, scrolling 22.0 to 25.6, progress bar 15.6 to 19.3 ms:
+  the check, not the finish, and noisy). The GPU path was not timed on the Brick.
 - Partial frames work with a screen that is not whole dots: `Look.partial_ok(w, h)`.
 - GPU: the dot-matrix finish takes the dots by nearest pixels, as the CPU does.
 - **The chosen thing without an edge** (Chris on the Brick: the edge round FM-1's chosen menu item covered letters).
