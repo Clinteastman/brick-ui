@@ -1,6 +1,6 @@
 # brick-ui documentation
 
-These pages describe brick-ui 0.4.1. Start with the [main README](../README.md) for what it is and a quick start.
+These pages describe brick-ui 0.4.2. Start with the [main README](../README.md) for what it is and a quick start.
 
 ## Start here
 
@@ -18,8 +18,8 @@ These pages describe brick-ui 0.4.1. Start with the [main README](../README.md) 
 
 ## Pictures
 
-- [pictures.md](pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), line pictures, big
-  numbers, dials and gauges.
+- [pictures.md](pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), live pictures
+  (`LivePicture`: a streamed screen, changed every frame), line pictures, big numbers, dials and gauges.
 - [dots.md](dots.md): shapes and pictures drawn as dots.
 - [glass.md](glass.md): what is behind, seen through thick glass or clear plastic (a cassette shell, cover glass,
   a lens): bent, softened, tinted, baked once and re-baked by parts.
@@ -29,7 +29,7 @@ These pages describe brick-ui 0.4.1. Start with the [main README](../README.md) 
 - [speed-and-battery.md](speed-and-battery.md): what costs time and battery, and the rules that keep it low.
 - [vendoring.md](vendoring.md): keeping a pinned copy of brick-ui in your app.
 - [design-rules.md](design-rules.md): the rules every look and every screen keeps.
-- [cookbook.md](cookbook.md): worked recipes: a list, settings, a playing screen, a clear shell with partial frames, a new look.
+- [cookbook.md](cookbook.md): worked recipes: a list, settings, a playing screen, a clear shell with partial frames, a screen streamed live, a new look.
 - [api.md](api.md): every public function and class.
 - [llm-guide.md](llm-guide.md): one page for a language model writing a brick-ui app.
 

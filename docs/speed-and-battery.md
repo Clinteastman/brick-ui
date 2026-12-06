@@ -18,7 +18,8 @@ time. These rules keep apps quick and the battery full.
 6. **Make a picture once and pass the same object each frame.** Pictures are kept by the object. If you redraw a
    picture in place (a reused buffer), call `painter.forget_picture(img)` so the old one is dropped; on the GPU
    path call `screen.changed(img)` too, so its texture gets the new pixels (not `screen.forget(img)`, which makes
-   a new texture).
+   a new texture). A picture that changes every frame (a streamed screen) is a `LivePicture`: it redoes only the
+   changed rects, with no copy of the whole picture (see [pictures.md](pictures.md#live-pictures)).
 9. **Use blits, not blended fills.** On the Brick a blended `fill()` (`BLEND_ADD`, `BLEND_MULT`) costs about 8
    times a blit of a kept solid surface with the same flag. A look uses `looks.base.blend_fill()`, which does the
    blit.

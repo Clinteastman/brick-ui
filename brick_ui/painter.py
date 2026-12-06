@@ -237,12 +237,29 @@ class Painter:
         rects = None if changed is None else areas.clipped(changed, s.get_rect())
         if changed is not None:
             self.partial = True
+        fresh = []  # live pictures not shown in this place last frame: all of the box is drawn
         if rects is not None:
+            before = [u for u, _at in self._under if not isinstance(u, pygame.Surface)]
+            for thing in self.over:
+                if getattr(thing, "live", False) and not any(thing.same(u) for u in before):
+                    fresh.append(thing)
+                    rects.append(thing.bounds().clip(s.get_rect()))  # the frame under it drawn dark, all of it
             for under, at in reversed(self._under):  # take last frame's things on top off again
-                for piece in areas.minus(at, rects):
-                    s.blit(under, piece, piece.move(-at.x, -at.y))
+                if isinstance(under, pygame.Surface):
+                    for piece in areas.minus(at, rects):
+                        s.blit(under, piece, piece.move(-at.x, -at.y))
+                elif not any(under.same(thing) for thing in self.over):
+                    # a live picture gone (or moved): what was under it was drawn dark, so the look redoes it so
+                    pieces = areas.minus(at, rects)
+                    for piece in pieces:
+                        s.fill(BG, piece)
+                    rects += pieces
         self._under = []
+        for thing in self.over:
+            if getattr(thing, "live", False):
+                thing.under(s, rects)  # the frame under a live picture is drawn dark, where it is drawn this frame
         look = self.look
+        look.redone = None
         if rects is not None and self._finished_by is not None and look is not self._finished_by:
             old = self._finished_by  # a new look: start it from the frame as drawn, all of it
             raw = old.raw() if _takes_changed(old) else self._raw  # an app's own look: the Painter kept it
@@ -281,8 +298,18 @@ class Painter:
             self._under.append((s.subsurface(at).copy(), at))
             s.blit(surf, at)
         bounds = s.get_rect()
+        if rects is not None and not _takes_changed(look):
+            rects = None  # an app's own look finished the whole frame
+        # where the look wrote over the frame (None: all of it)
+        written = None if rects is None or not hasattr(look, "written") else look.written(bounds)
         for thing in self.over:
             at = thing.bounds().clip(bounds)
+            if getattr(thing, "live", False):
+                # a live picture covers its box, so nothing under it is kept: only its changed parts and where the
+                # look wrote over it are put back (no copy of the whole box a frame)
+                self._under.append((thing, at))
+                thing.soft_parts(s, None if thing in fresh else written)
+                continue
             if at.w and at.h:
                 self._under.append((s.subsurface(at).copy(), at))
             thing.soft(s)

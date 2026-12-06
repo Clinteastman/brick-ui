@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.2 (December 2026)
+
+- **Live pictures**: `brick_ui.LivePicture` shows a small picture that changes every frame (a device's screen
+  streamed over USB, like the FM-1's 240 x 240) scaled up by a whole number with nearest pixels, on top of the look.
+  The app keeps the picture and updates it in place, then each frame calls `live.changed(rects)` and
+  `live.draw(p, box)`. No copy of the whole picture and no picture cache entry a frame. Software path: only the
+  changed rects are dimmed (at the small size) and scaled into one kept big surface, and only those, plus what the
+  look's partial finish wrote over the box, are put on the frame. GPU path: one kept texture, updated only in the
+  changed rects, merged into at most two uploads a frame, dimmed by its colour mod and scaled by the GPU. It works
+  with partial frames: its box need not be in `changed`, and when it stops showing the Painter puts the look back
+  under it.
+- Looks: `REACH` (how far past its cells a partial finish writes), `redone` and `written(bounds)` (where the last
+  finish wrote on the frame), so things on top are put back only there.
+- New example `examples/live_screen.py`, a cookbook recipe, a pictures.md section, and `tools/bench.py --live`
+  (the old stand-in against `LivePicture`).
+
 ## 0.4.1 (December 2026)
 
 - **Partial frames on the CPU path**: `p.finish(changed=[rects])`, `screen.show(p, changed)` on the software path

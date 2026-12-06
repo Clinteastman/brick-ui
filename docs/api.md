@@ -1,20 +1,20 @@
 # API reference
 
-Every public function and class in brick-ui 0.4.1, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.4.2, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
 
 ```python
-from brick_ui import (Hold, KeyboardState, Painter, draw_keyboard, dots, fonts, inputs, looks, pacer, parts,
-                      pictures, pixelfont, settings, style)
+from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, dots, fonts, inputs, live, looks,
+                      pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.4.1"`.
+`brick_ui.__version__` is `"0.4.2"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
-[pacer](#brick_uipacer), [pictures](#brick_uipictures), [dots](#brick_uidots), [style](#brick_uistyle),
+[pacer](#brick_uipacer), [pictures](#brick_uipictures), [live](#brick_uilive), [dots](#brick_uidots), [style](#brick_uistyle),
 [fonts](#brick_uifonts), [pixelfont](#brick_uipixelfont), [inside the looks](#inside-the-looks).
 
 ## brick_ui.painter
@@ -282,6 +282,10 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
   8; 0 for plain). `start(surface, changed)`: the first step of such a look's `finish()`: keeps the frame as drawn
   and gives the rects to redo, or `None` for a whole finish. `raw()`: the frame as last drawn, kept by such a look
   (`None` for plain).
+- `REACH`: how far past those cells a partial finish writes on the frame, in px (VFD 40, dot-matrix 8, plain 0).
+  `redone`: the rects the last partial finish redid (`None` after a whole finish). `written(bounds)`: where the last
+  `finish()` wrote on the frame: rects (none for plain), or `None` for all of it. The Painter uses it to put a live
+  picture back only where the look wrote over it.
 
 `Vfd` and `DotMatrix` are subclasses; see [inside the looks](#inside-the-looks).
 
@@ -475,6 +479,43 @@ Dials:
 - `dial(p, x, y, r, level, colour=AMBER)`: a volume knob, level 0 to 100 or None.
 - `reel(p, x, y, r, angle, colour=AMBER)`: a reel turned to angle degrees.
 - `tick_gauge(p, x, y, r, value, colour=AMBER, ticks=13)`: ticks and a needle, value 0 to 1.
+
+## brick_ui.live
+
+A small picture that changes every frame (a device's screen streamed over USB, a camera, an emulator) shown scaled
+up by a whole number with nearest pixels, on top of the look, as cheaply as each path allows. See
+[pictures.md](pictures.md#live-pictures).
+
+```python
+live = LivePicture(device_screen)               # once: a surface the app updates in place
+live.changed(rects)                             # each frame: what changed, in the picture's own px
+live.draw(p, pygame.Rect(152, 24, 720, 720))    # each frame it shows; returns where it went
+screen.show(p, changed=ui_rects)                # its box need not be in changed
+```
+
+### `LivePicture(picture)`
+
+- `changed(rects=None)`: parts of the picture changed in place (rects in its own px, clipped to it), or all of it.
+- `draw(p, box)`: show it in `box`, at the biggest whole-number scale that fits (at least 1), centred, on top of the
+  look. Returns where it went. The frame under it is drawn dark (no glow comes off it); the DIMMER dims it as a
+  backlight would. Software path: only the changed rects are scaled (dimmed first, at the small size) into one kept
+  big surface, and put on the frame with whatever the look's partial finish wrote over the box. GPU path: one kept
+  texture, updated only in the changed rects (merged into at most `MAX_UPLOADS`), dimmed by its colour mod.
+- `place(box)`: `(scale, rect)`: where `draw()` puts it.
+- `texture(renderer)`: its texture on a renderer, brought up to date (`draw()` does this on the GPU path).
+- `uploads`: how many texture uploads it has made (for checks and benches).
+- `picture`: the surface it shows.
+
+Functions and the rest:
+
+- `fit(size, box)`: `(scale, rect)` for a picture of that size in box.
+- `uploads(pending, bounds)`: the rects to send to a texture for these changes: merged, and the box round them all
+  when that leaves more than `MAX_UPLOADS` (2; each upload costs about 1 ms on the Brick).
+- `scale_rect(r, k)`: `r` made `k` times bigger.
+- `Shown(picture, k, at, light)`: a live picture on top for one frame (in `p.over`; `draw()` makes it). Besides
+  `soft(surface)`, `gpu(screen)` and `bounds()` it has `under(surface, rects)` (the frame under it drawn dark),
+  `soft_parts(surface, written)` (only what changed and what the look wrote) and `same(other)`.
+- `MAX_UPLOADS` (2), `MAX_PENDING` (64: more changed rects waiting than this redo the whole picture).
 
 ## brick_ui.dots
 

@@ -17,7 +17,7 @@ A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, aarch64
 - a `Pacer` that draws only when something changed,
 - line pictures, big numbers, dials, shapes and pictures made of dots.
 
-brick-ui lays out at 1024 x 768 only (in 0.4.1); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
+brick-ui lays out at 1024 x 768 only (in 0.4.2); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
 
 ## The shape of every app
 
@@ -88,6 +88,8 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **After the look changes:** `look = display.apply(look)`, then `p.look = look` and `pacer.set_look(look)`.
 - **Show colour pictures with `p.picture(img, box)`.** They keep their true colours on top of the look. Make the
   picture once and pass the same object every frame.
+- **A picture that changes every frame** (a device's screen streamed over USB): `live = LivePicture(surf)` once,
+  then each frame `live.changed(rects)` and `live.draw(p, box)`. Not `p.picture()` with `forget_picture()`.
 - **Draw still dot shapes once** with `dots.layer(size, look, draw)` and blit the layer each frame. Make it again
   when the look, COLOUR or DIMMER changes.
 - **Ask before anything that cannot be undone:** `parts.question()`, or hold A (`Hold` and `parts.hold_bar()`).
@@ -105,7 +107,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Don't put text in picture colours** (`BLUE`, `GREEN`, `RED`). They are for line pictures, chips and stripes.
 - **Don't do pixel-by-pixel work per frame**, and don't redo big dot pictures every frame.
 - **Don't save your app's own settings in the shared settings file.** Use your own file.
-- **Don't use another screen size.** brick-ui 0.4.1 lays out for 1024 x 768 (`style.W`, `style.H`).
+- **Don't use another screen size.** brick-ui 0.4.2 lays out for 1024 x 768 (`style.W`, `style.H`).
 
 ## The API you need most
 
@@ -129,6 +131,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 | progress | `parts.progress(p, x, y, width, done, total)`, `parts.work(p, status, done, total)` |
 | keyboard | `KeyboardState()`, `kb.press(button)`, `draw_keyboard(p, kb)`, `p.footer(kb.hints())` |
 | a colour picture | `p.picture(img, pygame.Rect(...))` |
+| a picture changed every frame | `live = LivePicture(surf)`; each frame `live.changed(rects)`, `live.draw(p, box)` |
 | what is behind, through glass | `b = glass.Glass(height, bend=7, ...).bake(behind)`; each frame `p.glass(b, at, ms=3)`; after a change `b.dirty(rect)` ([glass.md](glass.md)) |
 | a line picture | `pictures.pictogram(p, name, cx, cy, size, colour, on=True, t=seconds)` |
 | a big number | `pictures.big_number(p, x, y, "42", 84, colour, right=False)` |

@@ -48,6 +48,7 @@ class Screen:
         self.frame = None
         self.finish = None
         self._pictures: dict = {}
+        self._live: list = []  # the live pictures shown last frame (live.Shown)
         self.real = None  # the display surface, software path at another size
         self.box = None  # where the frame goes on a screen of another size
         self.refresh = 0  # the screen's refresh rate in Hz on the GPU path (vsync), 0 when unknown
@@ -150,6 +151,15 @@ class Screen:
         from . import gpu
 
         kept = [(r, self.surface.subsurface(r).copy()) for r in p.kept if r.w and r.h]
+        live = [thing for thing in p.over if getattr(thing, "live", False)]
+        if changed is not None:
+            changed = [pygame.Rect(r) for r in changed]
+            for thing in live:  # new here: the frame under all of its box is sent (dark) once
+                if not any(thing.same(old) for old in self._live):
+                    changed.append(thing.bounds())
+        for thing in live:  # the frame under a live picture drawn dark, so no glow comes off it
+            thing.under(self.surface, changed)
+        self._live = live
         if not gpu.on_gpu(p.look):
             p.look.finish(self.surface)  # a look of the app's own: its CPU finish, then the whole frame
             changed = None

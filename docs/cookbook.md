@@ -228,6 +228,49 @@ Things to know:
   `screen.changed(surf)` after it changes, not `screen.forget(surf)`: the first sends only the new pixels into the
   same texture, the second makes a new one (about 1 ms on the Brick).
 
+## A screen streamed live
+
+From [`examples/live_screen.py`](../examples/live_screen.py): a device's 240 x 240 screen, sent over USB a few
+small parts at a time, shown three times as big. Only the parts that changed are scaled up and shown again, and
+nothing else on the frame is drawn again after the first. It uses `Screen` and partial frames.
+
+The device's screen is a surface the app keeps and updates in place; the `LivePicture` is made once:
+
+<!-- from examples/live_screen.py -->
+```python
+    dev = pygame.Surface((240, 240))  # the device's screen, kept and updated in place
+    dev.fill((12, 12, 16))
+    live = LivePicture(dev)  # once
+```
+
+Each frame, tell it what changed (the decoder knows), draw it, and show the frame. The first frame is drawn
+whole; after that nothing else on the frame changes, so `changed` is empty: the live picture puts itself back.
+
+<!-- from examples/live_screen.py -->
+```python
+        if pacer.due(moving=True):
+            live.changed(device_frame(dev, now - start))  # only what changed, in the device's own px
+            if whole:
+                p.fill()
+```
+
+<!-- from examples/live_screen.py -->
+```python
+            live.draw(p, BOX)  # on top of the look, every frame it shows
+            screen.show(p, None if whole else [])  # nothing else on the frame was drawn again
+            whole = False
+```
+
+Things to know:
+
+- The scale is a whole number (720 is 3 times 240): every device pixel is a sharp square block.
+- Give `changed()` the rects your decoder wrote. Many small ones are fine: on the GPU path they are merged into at
+  most two uploads a frame, on the software path into as few scales as cover them.
+- If something else on the screen changes (a readout beside the picture), draw it and pass its rect as usual. The
+  live picture's box need not be in `changed`.
+- The DIMMER and the looks need nothing from the app: the picture stays in true colours on top of the look and is
+  dimmed as a backlight would dim it.
+
 ## Add a new look
 
 A look is a `Look` subclass with a `name`, a `title`, `PRESETS`, `map_colour()` and `finish()`. This one, from

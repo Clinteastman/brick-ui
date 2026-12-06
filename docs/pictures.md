@@ -3,7 +3,7 @@
 There are three kinds of picture in brick-ui:
 
 1. **Colour pictures** (a cover, a photo, an item's picture): a PIL image or pygame surface, shown with
-   `p.picture()`.
+   `p.picture()`. One that changes every frame (a streamed screen) is a [live picture](#live-pictures).
 2. **Line pictures**: small drawings made of lines (`pictures.pictogram()`), plus big numbers, dials and gauges.
    These are part of the display and go through the look.
 3. **Pictures as dots**: see [dots.md](dots.md).
@@ -61,6 +61,41 @@ frame. If you redraw a picture in place (a reused buffer), call `painter.forget_
 with nothing drops them all.
 
 Pillow is only needed if you pass PIL images. pygame surfaces need nothing extra.
+
+## Live pictures
+
+A picture that changes every frame (a device's screen streamed over USB, a camera, an emulator) is a job for
+`LivePicture`, not `p.picture()` with `forget_picture()`: that makes and dims a new copy of the whole picture
+every frame. A `LivePicture` keeps one big copy (or one texture on the GPU path) and redoes only what changed.
+
+```python
+from brick_ui import LivePicture
+
+live = LivePicture(device_screen)               # once: a surface your app updates in place (240 x 240)
+...
+live.changed(rects)                             # each frame: the parts that changed, in the picture's own px
+live.draw(p, pygame.Rect(152, 24, 720, 720))    # each frame it shows: 3 times as big, on top of the look
+screen.show(p, changed=ui_rects)                # its box need not be in changed
+```
+
+- It is scaled by a whole number with nearest pixels (every picture pixel a square block), as big as fits in the
+  box, centred. `draw()` returns where it went.
+- It is a colour picture, so it sits on top of the look in its true colours, as `p.picture()` does. The frame
+  under it is drawn dark, so no glow comes off it, and the DIMMER dims it as a backlight would.
+- Software path: only the changed rects are scaled into the big copy, dimmed first at the small size (a ninth of
+  the pixels at 3 times). Only those, and whatever the look's partial finish wrote over the box, go onto the frame.
+- GPU path: one texture, updated only in the changed rects. They are merged first, and when that still leaves more
+  than two, the box round them all is sent instead: each upload costs about 1 ms on the Brick, and a whole 240 x
+  240 picture costs little more than one small rect. The texture's colour mod does the DIMMER, the GPU the scaling.
+- With partial frames (`Painter(..., partial=True)`), leave its box out of `changed`: it puts itself back. Its box
+  in `changed` does no harm, but the look then redoes the frame under it for nothing.
+- Pass `changed()` every rect the picture changed in, or `changed()` with nothing for all of it (after the app drew
+  it whole, or does not know). Pictures with alpha are shown opaque.
+- When the picture stops showing, stop calling `draw()`: on partial frames the Painter puts the look back under
+  where it was by itself.
+
+See the recipe in [cookbook.md](cookbook.md#a-screen-streamed-live) and
+[`examples/live_screen.py`](../examples/live_screen.py).
 
 ## Line pictures
 
