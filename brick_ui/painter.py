@@ -87,12 +87,13 @@ class Painter:
         return surf
 
     def text(self, x: int, y: int, text: str, font: Letters | int | None = None, colour=INK, right: bool = False,
-             centre: bool = False, middle: bool = False) -> int:
-        """Draws text with its top at y (or its middle, with middle=True). Returns its width."""
+             centre: bool = False, middle: bool = False, shown=None) -> int:
+        """Draws text with its top at y (or its middle, with middle=True). Returns its width. shown: the colour as
+        drawn, past the look (look.marked(..., True) for letters fully off on a lit dot-matrix bar)."""
         if not text:
             return 0
         font = self.letters(font)
-        surf = self.render(text, font, colour)
+        surf = self.render(text, font, colour, shown)
         if right:
             x -= surf.get_width()
         elif centre:
