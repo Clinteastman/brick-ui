@@ -117,35 +117,75 @@ def picture(p: Painter, img, rect, step: float = GRID, r: float | None = None, b
             colour=INK) -> None:
     """A picture (PIL image or pygame surface) as dots on a grid step px apart, fitted in rect: grey, then SHADES
     levels of colour (dark cells left out), or bits=1 for lit-or-not dots by Floyd-Steinberg dithering. This is
-    the "dot-matrix object": one picture shown as the display's own dots inside a normal screen."""
-    from PIL import Image
-
+    the "dot-matrix object": one picture shown as the display's own dots inside a normal screen. A pygame
+    surface needs only pygame; a PIL image needs Pillow."""
     rect = pygame.Rect(rect)
-    if isinstance(img, pygame.Surface):
-        img = Image.frombytes("RGB", img.get_size(), pygame.image.tobytes(img, "RGB"))
     cols, rows = max(1, int(rect.w // step)), max(1, int(rect.h // step))
-    scale = min(cols / img.width, rows / img.height)
-    size = (max(1, round(img.width * scale)), max(1, round(img.height * scale)))
-    grey = img.convert("L").resize(size, Image.LANCZOS)
+    if isinstance(img, pygame.Surface):
+        iw, ih = img.get_size()
+    else:
+        iw, ih = img.width, img.height
+    scale = min(cols / iw, rows / ih)
+    size = (max(1, round(iw * scale)), max(1, round(ih * scale)))
+    grey = _grey(img, size)  # grey[j][i], 0..255
     x0 = rect.x + (rect.w - size[0] * step) / 2 + step / 2
     y0 = rect.y + (rect.h - size[1] * step) / 2 + step / 2
     r = R if r is None else r
     if bits == 1:
-        mono = grey.convert("1")  # Floyd-Steinberg by default
-        data = mono.load()
-        for j in range(size[1]):
-            for i in range(size[0]):
-                if data[i, j]:
+        for j, row in enumerate(_dither(grey)):
+            for i, on in enumerate(row):
+                if on:
                     dot(p, x0 + i * step, y0 + j * step, colour, r)
         return
-    data = grey.load()
     top = SHADES - 1
-    for j in range(size[1]):
-        for i in range(size[0]):
-            level = round(data[i, j] / 255 * top)
+    for j, row in enumerate(grey):
+        for i, v in enumerate(row):
+            level = round(v / 255 * top)
             if level:
                 shade = tuple(round(c * level / top) for c in colour[:3])
                 dot(p, x0 + i * step, y0 + j * step, shade, r)
+
+
+def _grey(img, size) -> list[list[float]]:
+    """The picture shrunk to size, as rows of grey levels 0..255 (Rec. 601 weights)."""
+    w, h = size
+    if isinstance(img, pygame.Surface):
+        src = img.convert(24) if img.get_bitsize() < 24 else img
+        small = pygame.transform.smoothscale(src, size) if src.get_size() != size else src
+        out = []
+        for j in range(h):
+            row = []
+            for i in range(w):
+                c = small.get_at((i, j))
+                row.append(0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2])
+            out.append(row)
+        return out
+    from PIL import Image
+
+    data = img.convert("L").resize(size, Image.LANCZOS).load()
+    return [[float(data[i, j]) for i in range(w)] for j in range(h)]
+
+
+def _dither(grey) -> list[list[bool]]:
+    """Lit or not for each cell, by Floyd-Steinberg error diffusion (the small grid keeps this cheap)."""
+    g = [row[:] for row in grey]
+    h, w = len(g), len(g[0]) if g else 0
+    out = [[False] * w for _ in range(h)]
+    for j in range(h):
+        for i in range(w):
+            old = g[j][i]
+            on = old >= 128
+            out[j][i] = on
+            err = old - (255 if on else 0)
+            if i + 1 < w:
+                g[j][i + 1] += err * 7 / 16
+            if j + 1 < h:
+                if i > 0:
+                    g[j + 1][i - 1] += err * 3 / 16
+                g[j + 1][i] += err * 5 / 16
+                if i + 1 < w:
+                    g[j + 1][i + 1] += err * 1 / 16
+    return out
 
 
 def layer(size, look, draw) -> pygame.Surface:

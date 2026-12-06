@@ -118,3 +118,18 @@ def test_app_only_keeps_every_looks_colour(tmp_path):
     s.set("look", "dotmatrix")
     assert s.app_only and s.colour() == "red"
     assert not list((tmp_path / "s").glob("*.tmp"))
+
+
+def test_unwritable_file_keeps_choices_in_memory(tmp_path, monkeypatch):
+    s = make(tmp_path)
+
+    def fail(*a, **k):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(settings.os, "replace", fail)
+    s.set("look", "vfd")
+    s.set("dimmer", 2)
+    s.set("colour", "amber")
+    assert (s.look_name, s.dimmer, s.colour()) == ("vfd", 2, "amber")
+    settings.press(s, 3, "a")
+    assert s.app_only and s.look_name == "vfd"

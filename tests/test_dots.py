@@ -76,3 +76,16 @@ def test_empty_path_and_picture_cache_per_colour(screen):
     v.set_colour("amber")
     a.picture(img, pygame.Rect(0, 0, 10, 10), in_look=True)
     assert screen.get_at((5, 5)) != first
+
+
+def test_surface_picture_needs_no_pillow(screen, monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "PIL", None)
+    surf = pygame.Surface((40, 40))
+    surf.fill((255, 255, 255))
+    p = Painter(screen)
+    p.fill()
+    dots.picture(p, surf, (0, 0, 40, 40))
+    dots.picture(p, surf, (0, 0, 40, 40), bits=1)
+    assert lit(screen, (0, 0, 40, 40))

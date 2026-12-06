@@ -1,7 +1,8 @@
 """The screen parts apps use, each drawn from plain data (no app objects), so any app can use them.
 
 Lists, sections, chips, item rows and cards, a first screen (home), confirm, work, flash map, menu, settings rows,
-question box, toast and loading dots. Text is placed by its top. Every colour goes through the Painter, so the parts show in any look.
+question box, toast and loading dots. Text is placed by its top. Every colour goes through the Painter, so the
+parts show in any look.
 """
 
 from __future__ import annotations

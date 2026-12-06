@@ -54,6 +54,7 @@ class Settings:
         self.app = app
         self.file = Path(file) if file else path()
         self.data = _read(self.file)
+        self.unsaved = False
 
     # ------------------------------------------------------------------ where a value comes from ---
     def _own(self) -> dict | None:
@@ -95,8 +96,10 @@ class Settings:
 
     # ------------------------------------------------------------------ changing ---
     def reload(self) -> None:
-        """Read the file again: another app may have changed it since."""
-        self.data = _read(self.file)
+        """Read the file again: another app may have changed it since. Not while this app has changes it could not
+        save (a read-only card): those are kept in memory instead."""
+        if not self.unsaved:
+            self.data = _read(self.file)
 
     def set(self, key: str, value) -> None:
         """Change one value and save. The file is read again first, so another app's changes are kept."""
@@ -137,8 +140,9 @@ class Settings:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, self.file)
+            self.unsaved = False
         except OSError:
-            pass  # a read-only card: the choice holds until the app quits
+            self.unsaved = True  # a read-only card: the choices hold in memory until the app quits
 
     def apply(self, look: looks.Look) -> looks.Look:
         """The look the settings ask for: the same object with its DIMMER and COLOUR set if the LOOK is the same
