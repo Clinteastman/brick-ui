@@ -24,8 +24,9 @@ while running:
   second), never faster, and no burst of frames to catch up after a slow one.
 - **Paced to the screen**: given the `Screen` on the GPU path (`Pacer(look, screen=screen)`), moving frames land on
   the screen's vsync: every second refresh for 30 on a 60 Hz panel, so they are evenly spaced and never judder,
-  even when the panel really runs at 59.7 or 60.3 Hz. Each frame starts so it is ready about half a refresh
-  before its vsync, going by how long recent frames took (the wait for the vsync is left out). A rate that is not
+  even when the panel really runs at 59.7 or 60.3 Hz. The timer runs at exactly that many refreshes and
+  is nudged after each frame by how long `present()` waited for the vsync, so frames are ready about half a refresh
+  early (at most 1 ms a frame, so one slow frame changes nothing). A rate that is not
   a whole step of the refresh goes down to the next one (24 on 60 Hz: every third vsync, 20 a second). Without a
   screen, or on the software path, frames are paced by the clock as before.
 - `pacer.synced()`: whether frames are paced to the vsync.

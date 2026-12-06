@@ -15,8 +15,9 @@
   reels), never faster, whatever the display could do.
 - Given the Screen on the GPU path (Pacer(look, screen=screen)), moving frames are paced to the screen's refresh:
   every second vsync for 30 on a 60 Hz panel, so they are evenly spaced and never judder. A rate that is not a
-  whole step of the refresh goes down to the next one (24 on 60 Hz: every third vsync, 20 a second). Each frame
-  starts so that it lands half a refresh before its vsync, going by how long recent frames took.
+  whole step of the refresh goes down to the next one (24 on 60 Hz: every third vsync, 20 a second). The timer
+  runs at exactly that step and is nudged after each frame by how long present() waited for the vsync, so frames
+  are ready about half a refresh early and stay there even when the panel runs a little fast or slow.
 - wake() also tells the look (look.changed()), so a look that keeps work between frames (the VFD's glow) redoes
   it on the very next frame instead of up to two frames late.
 """
@@ -43,32 +44,37 @@ class Pacer:
         self.dirty = True  # the first frame is always drawn
         self.next = 0.0  # when the next moving frame is due
         self.drawn = 0
-        self._began = None  # when the last frame was started (to learn how long frames take)
         self._seen = None  # the last vsync seen from the screen
-        self._took: list = []  # how long recent frames took to make, start to ready (the vsync wait left out)
 
     def synced(self) -> bool:
         """Whether frames are paced to the screen's vsync (a Screen on the GPU path)."""
         s = self.screen
         return s is not None and getattr(s, "mode", "") == "gpu" and bool(getattr(s, "refresh", 0))
 
+    def interval(self) -> float:
+        """Seconds between moving frames: 1/fps, or on a synced screen a whole number of refreshes (2 at 30 on
+        60 Hz), so the timer and the vsync run at the same rate."""
+        if self.synced():
+            return max(1, math.ceil(self.screen.refresh / self.fps - 0.01)) / self.screen.refresh
+        return 1 / self.fps
+
     def _follow_vsync(self) -> None:
-        """After a frame is shown: plan the next one to land on the vsync `step` refreshes on."""
+        """After a frame is shown: nudge the timer so frames are ready about half a refresh before their vsync.
+        present() waits for the vsync, so how long it waited says where the frame fell: a long wait means it was
+        ready early (start later), a short one that it nearly missed (start earlier). One frame moves it at most
+        1 ms, so a slow frame now and then changes nothing. A present() that did not wait says nothing: the timer
+        then runs as it is."""
         shown = getattr(self.screen, "shown_at", None)
         if shown is None or shown == self._seen:
             return
         self._seen = shown
         ready = getattr(self.screen, "ready_at", None)
-        if self._began is not None and ready is not None and ready >= self._began:
-            self._took = (self._took + [ready - self._began])[-8:]
+        if ready is None:
+            return
+        waited = shown - ready
         period = 1 / self.screen.refresh
-        step = max(1, math.ceil(self.screen.refresh / self.fps - 0.01))
-        took = sorted(self._took)
-        middle, least = (took[len(took) // 2], took[0]) if took else (0.0, 0.0)
-        # ready half a refresh before the vsync `step` on, going by the median frame; and never so early that even
-        # the quickest recent frame would be ready before the vsync before it (that would show it a refresh early)
-        start = max((step - 0.5) * period - middle, (step - 1) * period - least + 0.001, 0.0)
-        self.next = shown + start
+        if 0.0003 < waited < 2 * period:
+            self.next += max(-0.001, min(0.001, (waited - period / 2) / 2))
 
     def wake(self) -> None:
         """The screen changed: draw it on the next due()."""
@@ -87,10 +93,8 @@ class Pacer:
         now = self.clock()
         if self.dirty or (moving and now >= self.next):
             self.dirty = False
-            if not (moving and self.synced()):
-                step = 1 / self.fps
-                self.next = self.next + step if moving and self.next + step > now else now + step  # no catch-up
-            self._began = now
+            step = self.interval()
+            self.next = self.next + step if moving and self.next + step > now else now + step  # no catch-up
             self.drawn += 1
             return True
         return False
