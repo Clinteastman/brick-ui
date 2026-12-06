@@ -1,0 +1,218 @@
+import pygame
+import pytest
+
+import gallery
+from brick_ui import Hold, KeyboardState, Painter, looks, parts, pictures, style
+from brick_ui.keyboard import CANCEL, DONE
+from brick_ui.parts import Chip, Row
+from brick_ui.style import AMBER, H, INK, LEFT, RIGHT, W
+
+
+@pytest.mark.parametrize("look", looks.READY)
+@pytest.mark.parametrize("scene", list(gallery.SCENES))
+def test_every_scene_draws_in_every_look(look, scene):
+    s = gallery.render(gallery.SCENES[scene], looks.make(look))
+    assert s.get_size() == (1024, 768)
+
+
+def test_every_scene_at_low_dimmer():
+    for name in looks.READY:
+        gallery.render(gallery.scene_home, looks.make(name, 1))
+
+
+def test_style_helpers():
+    assert style.dim((100, 200, 50), 0.5) == (50, 100, 25)
+    assert max(style.lift((10, 20, 30))) >= 170
+    assert style.lift((200, 0, 0)) == (200, 0, 0)
+    assert style.item_colour("#ff0000") == (255, 0, 0)
+    assert style.item_colour("bad", "x") == style.item_colour(None, "x") in style.MORE_COLOURS
+    assert [style.setting_step(n) for n in (5, 7, 8, 9)] == [90, 78, 66, 60]
+
+
+def test_fit_and_wrap_never_too_wide(screen):
+    p = Painter(screen)
+    text = "A long line of words that will not fit in the room it is given at all"
+    for size in (2, 3, 4):
+        cut = p.fit(text, 300, size)
+        assert cut.endswith("...") and p.width(cut, size) <= 300
+        assert all(p.width(line, size) <= 300 for line in p.wrap(text, 300, size))
+    assert p.fit("short", 300) == "short"
+    assert p.wrap("averyveryverylongwordwithnospaces", 100, 3)  # broken, not lost
+    cut = p.lines_cut(text, 200, 2, 2)
+    assert len(cut) == 2 and cut[-1].endswith("...")
+
+
+def test_text_goes_through_the_look(screen):
+    p = Painter(screen, looks.make("plain", 1))
+    p.fill()
+    p.rect(AMBER, (0, 0, 4, 4))
+    assert screen.get_at((1, 1))[:3] == looks.make("plain", 1).colour(AMBER)
+    assert p.text(0, 100, "HI", 3) == p.width("HI", 3)
+    assert p.text(0, 100, "") == 0
+
+
+def test_fallback_font_for_other_scripts(screen):
+    p = Painter(screen)
+    assert p.width("日本", 3) > 0
+
+
+def test_list_window_keeps_cursor_in_view():
+    for sel in range(30):
+        first, last = parts.window(sel, 30, 8)
+        assert first <= sel < last and last - first <= 9
+
+
+def test_list_rows_returns_fits(screen):
+    p = Painter(screen)
+    fits = parts.list_rows(p, [Row(str(n)) for n in range(40)], 20)
+    assert fits >= 8
+    assert parts.list_rows(p, [], 0) == fits
+
+
+def test_chips_stop_at_the_edge(screen):
+    p = Painter(screen)
+    chips = [Chip("chip%d" % n, INK, n % 2 == 0) for n in range(30)]
+    n = parts.draw_chips(p, LEFT, 100, RIGHT, chips)
+    assert 0 < n < 30
+    assert parts.draw_chips(p, LEFT, 100, RIGHT, [("tuple", INK, True)]) == 1
+
+
+def test_big_number_follows_the_look(screen):
+    assert looks.make("plain").digits == "lines" and looks.make("vfd").digits == "segments"
+    for name in looks.READY:
+        p = Painter(screen, looks.make(name))
+        assert pictures.big_number_width(p, "42", 84) > 0
+        pictures.big_number(p, RIGHT, 100, "42", 84, AMBER, right=True)
+
+
+def test_unknown_picture_draws_nothing(screen):
+    screen.fill((0, 0, 0))
+    pictures.pictogram(Painter(screen), "nope", 100, 100, 80)
+    assert pygame.transform.average_color(screen)[:3] == (0, 0, 0)
+
+
+def test_add_a_picture(screen):
+    @pictures.picture("test-dot")
+    def _dot(pen, data):
+        pen.ring(0, 0, .5, pen.tint, 0)
+
+    screen.fill((0, 0, 0))
+    pictures.pictogram(Painter(screen), "test-dot", 100, 100, 80, AMBER)
+    assert screen.get_at((100, 100))[:3] == AMBER
+    del pictures.PICTURES["test-dot"]
+
+
+def test_keyboard_state():
+    kb = KeyboardState()
+    assert kb.chosen() == "q"
+    for b in ("a", "right", "a", "y", "x"):
+        kb.press(b)
+    assert kb.text == "qw"
+    kb.row = 4
+    kb.col = 0
+    assert kb.chosen() == "Space"
+    kb.press("right")
+    assert kb.chosen() == "Delete"  # wide keys are one step
+    kb.press("right")
+    kb.press("right")
+    assert kb.chosen() == "Search"
+    assert kb.press("a") == DONE
+    assert kb.press("start") == DONE
+    kb.press("left")
+    assert kb.chosen() == "Clear"
+    kb.press("a")
+    assert kb.text == ""
+    assert kb.press("b") == CANCEL
+    kb.text = "x" * 40
+    kb.type("y")
+    assert len(kb.text) == 40
+
+
+def test_hold():
+    h = Hold(2.0)
+    assert not h.press("b", 0)
+    assert h.press("a", 0)
+    assert h.held(1) == pytest.approx(0.5)
+    assert not h.done(1.9)
+    h.release("a")
+    assert h.held(2) == 0 and not h.done(5)
+    h.press("a", 10)
+    h.press("a", 11)  # a repeat does not restart it
+    assert h.done(12) and not h.done(12.1)
+
+
+def test_picture_cache_is_per_look(screen):
+    pic = pygame.Surface((50, 50))
+    pic.fill((200, 200, 200))
+    a = Painter(screen, looks.make("plain")).picture(pic, pygame.Rect(0, 0, 50, 50))
+    b = Painter(screen, looks.make("vfd")).picture(pic, pygame.Rect(0, 0, 50, 50))
+    assert a.size == b.size == (50, 50)
+
+
+def test_colour_picture_sits_on_top_of_the_look(screen):
+    pic = pygame.Surface((20, 20))
+    pic.fill((200, 40, 40))
+    for name in looks.READY:
+        p = Painter(screen, looks.make(name))
+        p.fill()
+        p.picture(pic, pygame.Rect(100, 100, 20, 20))
+        assert screen.get_at((110, 110))[:3] == (0, 0, 0)  # dark under it until finish
+        p.finish()
+        assert screen.get_at((110, 110))[:3] == (200, 40, 40), name
+        assert not p.over
+    p = Painter(screen, looks.make("vfd", 1))
+    p.picture(pic, pygame.Rect(0, 0, 20, 20))
+    p.finish()
+    assert screen.get_at((10, 10))[:3] == tuple(round(v * looks.DIMMER_STEPS[1]) for v in (200, 40, 40))
+
+
+def test_picture_in_look_goes_through_the_look(screen):
+    pic = pygame.Surface((20, 20))
+    pic.fill((200, 40, 40))
+    p = Painter(screen, looks.make("dotmatrix"))
+    p.picture(pic, pygame.Rect(0, 0, 20, 20), in_look=True)
+    r, g, b = screen.get_at((10, 10))[:3]
+    assert r == g == b  # grey: the dot-matrix shows pictures in its own shades
+    assert not p.over
+
+
+def test_keep_puts_a_part_back_as_drawn(screen):
+    p = Painter(screen, looks.make("vfd"))
+    p.fill()
+    p.rect((10, 200, 30), (50, 50, 40, 40))
+    p.keep((50, 50, 40, 40))
+    p.finish()
+    assert screen.get_at((70, 70))[:3] == p.c((10, 200, 30))
+
+
+def test_text_lands_on_the_dot_grid(screen):
+    p = Painter(screen, looks.make("dotmatrix"))
+    p.fill()
+    p.text(41, 30, "I", 4)
+    xs = [x for x in range(30, 60) if screen.get_at((x, 34))[0]]
+    assert xs and xs[0] % 4 == 0
+
+
+def test_forget_picture_shows_new_content(screen):
+    from brick_ui.painter import forget_picture
+
+    buf = pygame.Surface((20, 20))
+    buf.fill((200, 0, 0))
+    p = Painter(screen)
+    p.picture(buf, pygame.Rect(0, 0, 20, 20))
+    buf.fill((0, 200, 0))
+    forget_picture(buf)
+    p.picture(buf, pygame.Rect(0, 0, 20, 20))
+    p.finish()
+    assert screen.get_at((5, 5))[:3] == (0, 200, 0)
+
+
+def test_a_box_over_the_screen_covers_pictures(screen):
+    pic = pygame.Surface((20, 20))
+    pic.fill((200, 40, 40))
+    p = Painter(screen, looks.make("vfd"))
+    p.fill()
+    p.picture(pic, pygame.Rect(W // 2 - 10, H // 2 - 10, 20, 20))
+    parts.menu(p, "Menu", [("One", "On")], 0)
+    p.finish()
+    assert screen.get_at((W // 2, H // 2))[:3] != (200, 40, 40)
