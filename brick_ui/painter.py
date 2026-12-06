@@ -129,7 +129,10 @@ class Painter:
         dimmer (mark "bright"). rest: the edge the parts not chosen
         get (a key's LINE box), drawn round this one too when the look draws no edge of its own. With bar=False
         the edge is drawn in colour instead, so a card or item row with nothing to light up still shows it is
-        chosen."""
+        chosen.
+
+        A mark lasts until p.fill(), p.box() or p.finish(). Clear the frame with p.fill(), not the surface's own
+        fill(): a mark left from the last frame would draw the text under it as on the bar."""
         rect = pygame.Rect(rect)
         mark = self.look.mark
         if mark == "box":
