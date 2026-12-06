@@ -120,6 +120,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 | progress | `parts.progress(p, x, y, width, done, total)`, `parts.work(p, status, done, total)` |
 | keyboard | `KeyboardState()`, `kb.press(button)`, `draw_keyboard(p, kb)`, `p.footer(kb.hints())` |
 | a colour picture | `p.picture(img, pygame.Rect(...))` |
+| what is behind, through glass | `b = glass.Glass(height, bend=7, ...).bake(behind)`; each frame `p.glass(b, at, ms=3)`; after a change `b.dirty(rect)` ([glass.md](glass.md)) |
 | a line picture | `pictures.pictogram(p, name, cx, cy, size, colour, on=True, t=seconds)` |
 | a big number | `pictures.big_number(p, x, y, "42", 84, colour, right=False)` |
 | dots | `dots.ring`, `dots.line`, `dots.round_rect`, `dots.fill`, `dots.block`, `dots.picture`, `dots.layer` |

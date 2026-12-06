@@ -2,12 +2,17 @@
 
     python3 tools/bench.py [--frames 90] [--window | --headless] [--save]
     python3 tools/bench.py --power [--seconds 20] [--headless] [--save]
+    python3 tools/bench.py --glass [--budget 3] [--save]
 
 Time: for each look and DIMMER step, three typical screens drawn frame after frame:
 - list: a still list (the same frame drawn again; what a redraw on a button press costs),
 - home: the home screen with its moving pictures,
 - playing: a tape drawn in dots, reels turning, a time counting.
 Gives the median and the 95th percentile (p95) of the whole frame and of the look's finish, in ms.
+
+Glass (--glass): brick_ui.glass at the tape's size (992 x 584), a clear and a smoked cassette shell, with and
+without numpy: making the Glass, a whole bake and a re-bake of a tape pack's rect, each spread over frames at
+--budget ms a frame (the frames it takes, the CPU it costs in all, what one frame's share takes), and showing it.
 
 Power (--power, on the Brick): for each look at the top step, three ways an app runs, each for --seconds:
 - idle: nothing changes; the Pacer draws nothing and sleeps,
@@ -213,6 +218,102 @@ def run_way(screen, look_name: str, way: str, seconds: float, flip: bool) -> dic
             "mhz": statistics.mean(mhz) if mhz else None, "frames": pacer.drawn / seconds}
 
 
+# ---------------------------------------------------------------------- glass ---
+TAPE = (992, 584)
+SHELLS = {
+    "clear": dict(bend=7, ghost=0.12, ghost_offset=(3, 2), blur=2, fresnel=0.35, shine=0.5, tint=(225, 232, 240),
+                  tint_amount=0.2, haze=0.08, soften=2),
+    "smoked": dict(bend=7, ghost=0.18, ghost_offset=(3, 2), blur=3, fresnel=0.45, shine=0.4, tint=(120, 110, 100),
+                   tint_amount=0.6, haze=0.25, haze_colour=(40, 36, 32), soften=2),
+}
+
+
+def shell_map(size=TAPE) -> pygame.Surface:
+    """A stand-in cassette shell: a bevelled slab, a thinner window with a bevel of its own, two hub holes."""
+    from brick_ui import glass
+
+    w, h = size
+    out = glass.slab(size, edge=28, radius=36, top=210)
+    win = pygame.Rect(w * 0.27, h * 0.36, w * 0.46, h * 0.3)
+    for i in range(22):
+        k = i / 21
+        v = round(210 - 120 * k * k * (3 - 2 * k))
+        pygame.draw.rect(out, (v, v, v), win.inflate(-2 * i, -2 * i), border_radius=max(0, 50 - i))
+    for cx in (w * 0.33, w * 0.67):
+        out.blit(glass.dome((90, 90), 255, 120), (cx - 45, h * 0.51 - 45), special_flags=pygame.BLEND_RGB_MAX)
+    return out
+
+
+def deck(size=TAPE, n: int = 0) -> pygame.Surface:
+    """A stand-in deck behind the shell: bands, labels, and two tape packs whose size goes with n."""
+    w, h = size
+    s = pygame.Surface(size)
+    for y in range(0, h, 4):
+        s.fill((40 + y * 60 // h, 34, 30), (0, y, w, 4))
+    for x in range(0, w, 48):
+        s.fill((70, 70, 76), (x, 0, 2, h))
+    s.fill((200, 190, 160), (w * 0.08, h * 0.08, w * 0.84, h * 0.2))
+    for i, cx in enumerate((w * 0.33, w * 0.67)):
+        r = 50 + (n * 7 + i * 30) % 60
+        pygame.draw.circle(s, (60, 40, 30), (round(cx), round(h * 0.51)), r)
+        pygame.draw.circle(s, (230, 230, 230), (round(cx), round(h * 0.51)), 20)
+    return s
+
+
+def pack_rect(size=TAPE) -> pygame.Rect:
+    """Where a tape pack changes when it moves: the larger pack's square round its hub."""
+    w, h = size
+    return pygame.Rect(0, 0, 220, 220).move(round(w * 0.33) - 110, round(h * 0.51) - 110)
+
+
+def bake_cost(bake, budget: float) -> dict:
+    took, cpu = [], 0.0
+    while bake.busy:
+        a, c = time.perf_counter(), time.process_time()
+        bake.work(budget)
+        took.append((time.perf_counter() - a) * 1000)
+        cpu += (time.process_time() - c) * 1000
+    return {"frames": len(took), "cpu": cpu, "p95": p95(took) if took else 0.0, "worst": max(took, default=0.0)}
+
+
+def bench_glass(budget: float, screen=None) -> list[str]:
+    from brick_ui import glass
+
+    height = shell_map()
+    rows = ["| Shell | numpy | Make ms | Whole bake: frames | CPU ms | Frame p95 ms | Longest | Pack re-bake: frames |"
+            " CPU ms | Frame p95 ms | Longest | Show ms |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    print(rows[0], flush=True)
+    ways = [False] + ([True] if glass._np is not None else [])
+    for name, opts in SHELLS.items():
+        for np_on in ways:
+            t = time.perf_counter()
+            g = glass.Glass(height, numpy=np_on, **opts)
+            made = (time.perf_counter() - t) * 1000
+            behind = deck()
+            b = g.bake(behind)
+            whole = bake_cost(b, budget)
+            behind.blit(deck(n=1), pack_rect(), pack_rect())
+            b.dirty(pack_rect())
+            part = bake_cost(b, budget)
+            show = []
+            target = pygame.Surface((W, H)) if screen is None else screen.surface
+            for n in range(30):
+                p = Painter(target, looks.make("plain"))
+                a = time.perf_counter()
+                p.glass(b, (16, 92))
+                if screen is None:
+                    p.finish()
+                else:
+                    screen.compose(p)
+                show.append((time.perf_counter() - a) * 1000)
+            row = "| %s | %s | %.0f | %d | %.0f | %.1f | %.1f | %d | %.0f | %.1f | %.1f | %.2f |" % (
+                name, "yes" if np_on else "no", made, whole["frames"], whole["cpu"], whole["p95"], whole["worst"],
+                part["frames"], part["cpu"], part["p95"], part["worst"], statistics.median(show))
+            rows.append(row)
+            print(row, flush=True)
+    return rows
+
+
 # ---------------------------------------------------------------------- output ---
 def save(kind: str, lines: list[str]) -> Path:
     out = ROOT / "bench" / ("%s-%s-%s.md" % (socket.gethostname(), kind, time.strftime("%Y-%m-%d")))
@@ -229,6 +330,8 @@ def main(argv=None) -> int:
     ap.add_argument("--power", action="store_true")
     ap.add_argument("--seconds", type=float, default=20)
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--glass", action="store_true", help="the cost of brick_ui.glass at the tape's size")
+    ap.add_argument("--budget", type=float, default=3.0, help="--glass: ms of baking a frame")
     ap.add_argument("--render", choices=("software", "gpu"), help="show through brick_ui.screen.Screen this way")
     opts = ap.parse_args(argv)
     pygame.font.init()
@@ -251,9 +354,19 @@ def main(argv=None) -> int:
         flip = not opts.headless
     head = "%s, display %s, SDL %s, pygame %s, %s" % (socket.gethostname(), driver, pygame.get_sdl_version(),
                                                        pygame.version.ver, time.strftime("%Y-%m-%d %H:%M"))
-    lines = ["# brick-ui bench: %s" % ("power" if opts.power else "frame times"), "", head, ""]
+    what = "power" if opts.power else "glass" if opts.glass else "frames"
+    lines = ["# brick-ui bench: %s" % {"frames": "frame times"}.get(what, what), "", head, ""]
     print(head, flush=True)
-    if opts.power:
+    if opts.glass:
+        lines += ["Glass at %d x %d, baked at most %.1f ms a frame. Make: Glass() once per shell. Frames: how many"
+                  % (TAPE + (opts.budget,)),
+                  "frames the bake is spread over; CPU: its CPU time in all; frame p95 and longest: what one frame's",
+                  "work() took (95th percentile, and the most). Pack re-bake: the deck changed in a tape pack's",
+                  "220 x 220 rect. Show: p.glass() and the frame's finish or GPU compose for the baked view (median of",
+                  "30; the whole frame on the GPU path).",
+                  ""]
+        lines += bench_glass(opts.budget, screen if opts.render else None)
+    elif opts.power:
         b = battery()
         lines += ["Battery: %s, %s%%." % (b["status"], b["capacity"]), "",
                   "| Look | Way | Power mW | CPU % | CPU MHz | Frames/s |", "|---|---|---|---|---|---|"]
@@ -280,7 +393,7 @@ def main(argv=None) -> int:
                     lines.append(row)
                     print(row, flush=True)
     if opts.save:
-        print("saved", save("power" if opts.power else "frames", lines))
+        print("saved", save(what, lines))
     pygame.quit()
     return 0
 

@@ -77,6 +77,9 @@ A picture turned in 3D, on top of the look like colour pictures (see `brick_ui.o
   `p.quad([(100, 600), (924, 600), (930, 610), (94, 610)], (60, 60, 60))`
 - `shadow(points, softness=24, darkness=0.5)`: a soft dark patch over the box round the points, over what is
   already drawn. Queue it before the `warp` so it sits under the card.
+- `glass(bake, at, ms=None)`: the view through a `glass.Bake` (what is behind, bent by thick glass or plastic) on
+  top of the look, its top left at `at`. `ms`: bake for up to that many ms first. The DIMMER dims it.
+  `p.glass(b, (16, 92), ms=3)`. See [glass.md](glass.md).
 
 The frame every screen shares:
 
@@ -151,6 +154,43 @@ What the Painter draws on top of the look (`p.over`). Each has `soft(surface)` (
 - `strip_rects(row)`: a warp row as whole pixels.
 - `spans(points)`: `(y, x0, x1)` for each row a convex shape covers.
 - `blob(darkness, soft)`: the small grey patch a shadow is stretched from.
+
+## brick_ui.glass
+
+What is behind, seen through thick glass or clear plastic: bent by the slope of a height map, softened, tinted
+and hazed by its thickness, darkened and lit at its edges. Baked once, re-baked by parts, spread over frames. See
+[glass.md](glass.md).
+
+```python
+g = glass.Glass(height, bend=7, ghost=0.12, blur=2, fresnel=0.35, shine=0.5, tint=(225, 232, 240), tint_amount=0.2)
+b = g.bake(behind)          # behind: a surface the size of height
+p.glass(b, (16, 92), ms=3)  # each frame: bake for up to 3 ms, show it on top of the look
+b.dirty(rect)               # behind changed in rect: re-bake that part
+```
+
+- `Glass(height, bend=6.0, ghost=0.0, ghost_offset=(3, 2), blur=0, fresnel=0.0, shine=0.0, light=(-1, -1),
+  tint=(255, 255, 255), tint_amount=0.0, haze=0.0, haze_colour=(128, 128, 128), thickness=None, soften=0,
+  numpy=None)`: a glass made from its height map (greyscale, brighter is thicker). Make it once, while loading
+  (about 0.65 s on the Brick at 992 x 584); one Glass can bake many pictures. The settings are in
+  [glass.md](glass.md#the-settings). `size`, `reach` (the most a pixel moves), `use_numpy`.
+  - `bake(behind)`: a `Bake` of `behind` through it. Nothing is done until `work()`.
+  - `bent(behind)`: the whole bent view at once, as a surface (for loading screens, tools and tests).
+- `Bake(glass, behind)`: a picture bent through a glass, a part at a time. `surface` is the bent view (shown by
+  `p.glass`); until the first bake is done it is `behind` unbent.
+  - `work(ms=3.0)`: bake for at most about `ms` (a step starts only if it is likely to fit; the first always
+    runs). Returns `busy`.
+  - `busy`: work is left. `done`: bakes finished. `overrun`: the most a `work()` went past its `ms`.
+  - `dirty(rect)`: `behind` changed in `rect` (draw the change into `behind` first): re-bake what it shows through.
+    Rects that touch are joined.
+  - `finish()`: all the work left, now.
+  - `take_changes()`: the rects shown since the last call (the GPU path updates its texture by these).
+- `Shown(bake, at, brightness=1.0)`: a bake on top of the look at a place, made by `p.glass`; `soft(surface)` and
+  `gpu(screen)` as in `brick_ui.ontop`.
+- `slab(size, edge=24, radius=32, top=200)`: a height map of a flat slab with rounded corners and a bevelled edge.
+- `dome(size, top=255, base=0)`: a height map of a round bulge that magnifies evenly (a lens, a watch crystal).
+- `thickness_surface(surf, size)`: a thickness map checked for size and made ready (`Glass` uses it).
+- `RUNS_A_STEP`, `LINE_COST`, `TILE`, `NP_PIXELS`: how big a step of the bake is (about a millisecond each on the
+  Brick).
 
 ## brick_ui.looks
 

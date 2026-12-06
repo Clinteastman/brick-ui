@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Glass**: `brick_ui.glass` shows what is behind thick glass or clear plastic (a cassette shell, cover glass, a
+  CRT's bulge, a lens). A greyscale height map's slope bends the view; its thickness adds blur, tint, haze and a
+  faint ghost of the second face; steep edges darken and catch the light. The view is baked once and re-baked by
+  dirty rects, spread over frames within a per-frame budget (`b.work(ms)`), and shown with `p.glass(b, at)` on
+  both the CPU and GPU paths. numpy is optional and makes the bake about 3.5 times cheaper. `glass.slab()` and `glass.dome()` make height
+  maps. `tools/bench.py --glass` measures it; the Brick's numbers are in `bench/` and `docs/glass.md`.
+- Gallery: a `glass` scene.
+
 ## 0.3.0 (December 2026)
 
 - **GPU path**: `brick_ui.screen.Screen` opens the display with SDL's renderer and does each look's finish on the

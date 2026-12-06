@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pygame  # noqa: E402
 
-from brick_ui import Hold, KeyboardState, Painter, dots, draw_keyboard, looks, parts, pictures, settings  # noqa: E402
+from brick_ui import (Hold, KeyboardState, Painter, dots, draw_keyboard, glass, looks, parts,  # noqa: E402
+                      pictures, settings)
 from brick_ui.parts import Chip, Item, Row, Tile  # noqa: E402
 from brick_ui.style import (AMBER, BLUE, BOTTOM, DIM, GREEN, H, INK, LEFT, RED, RIGHT, TOP, W,  # noqa: E402
                             item_colour)
@@ -222,10 +223,51 @@ def scene_readouts(p: Painter) -> None:
     p.footer([("a", "Open"), ("b", "Back")])
 
 
+_GLASS: dict = {}
+
+
+def glass_behind(size) -> pygame.Surface:
+    """What the glass is in front of: a grid of lines over a picture."""
+    s = pygame.Surface(size)
+    s.fill((18, 22, 30))
+    s.blit(pygame.transform.smoothscale(sample_picture(GREEN), (size[0] - 40, size[1] - 60)), (20, 30))
+    for x in range(0, size[0], 20):
+        s.fill((90, 110, 140), (x, 0, 2, size[1]))
+    for y in range(0, size[1], 20):
+        s.fill((90, 110, 140), (0, y, size[0], 2))
+    return s
+
+
+def glass_bakes() -> list:
+    """Two glasses, baked once: smoked cover glass with a bevel, and a clear lens (a dome) that magnifies."""
+    if not _GLASS:
+        size = (440, 300)
+        cover = glass.Glass(glass.slab(size, edge=26, radius=28, top=230), bend=6, ghost=0.15, blur=3, fresnel=0.4,
+                            shine=0.5, tint=(150, 140, 130), tint_amount=0.5, haze=0.2, haze_colour=(40, 36, 32),
+                            soften=2)
+        lens = glass.Glass(glass.dome(size), bend=36, ghost=0.1, blur=2, fresnel=0.5, shine=0.6,
+                           tint=(225, 235, 245), tint_amount=0.2, soften=6)
+        _GLASS["bakes"] = [g.bake(glass_behind(size)) for g in (cover, lens)]
+        for b in _GLASS["bakes"]:
+            b.finish()
+    return _GLASS["bakes"]
+
+
+def scene_glass(p: Painter) -> None:
+    """Glass on top of the look: what is behind bent by smoked cover glass, and by a clear lens."""
+    p.header("Glass", right="bent, baked once")
+    for n, b in enumerate(glass_bakes()):
+        x = LEFT + 10 + n * 470
+        p.glass(b, (x, TOP + 30))
+        p.text(x, TOP + 350, ("Smoked cover glass", "A clear lens")[n], p.small, DIM)
+    p.footer([("a", "Open"), ("b", "Back")])
+
+
 SCENES = {"home": scene_home, "list": scene_list, "settings": scene_settings, "display": scene_display,
           "menu": scene_menu, "question": scene_question, "toast": scene_toast, "items": scene_items,
           "cards": scene_cards, "keyboard": scene_keyboard, "confirm": scene_confirm, "work": scene_work,
-          "pictures": scene_pictures, "dots": scene_dots, "readouts": scene_readouts}
+          "pictures": scene_pictures, "dots": scene_dots, "readouts": scene_readouts,
+          "glass": scene_glass}
 SHEET_COLS = 4
 
 

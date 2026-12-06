@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pygame
 
+from . import glass as _glass
 from . import looks as _looks
 from . import ontop as _ontop
 from .fonts import Letters
@@ -202,6 +203,14 @@ class Painter:
     def shadow(self, points, softness: float = 24, darkness: float = 0.5) -> None:
         """A soft dark patch over the box round these points, on top of the look, under what is drawn next."""
         self.over.append(_ontop.Shadow(points, softness, darkness))
+
+    def glass(self, bake, at, ms: float | None = None) -> None:
+        """The view through a glass.Bake (what is behind, bent by thick glass or plastic) on top of the look, its
+        top left at `at`. ms: bake for up to that many ms first (bake.work), so a bake moves on while it is shown.
+        The DIMMER dims it like the other pictures on top."""
+        if ms:
+            bake.work(ms)
+        self.over.append(_glass.Shown(bake, at, self.look.light))
 
     def keep(self, rect) -> None:
         """Keep this part of the frame (already drawn) out of the look: finish() puts it back as drawn."""
