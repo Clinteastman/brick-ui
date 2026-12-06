@@ -170,7 +170,9 @@ b.dirty(rect)               # behind changed in rect: re-bake that part
 
 - `Glass(height=None, bend=6.0, ghost=0.0, ghost_offset=(3, 2), blur=0, fresnel=0.0, shine=0.0, light=(-1, -1),
   tint=(255, 255, 255), tint_amount=0.0, haze=0.0, haze_colour=(128, 128, 128), thickness=None, soften=0,
-  numpy=None, shift=None, fresnel_map=None, reflect=(0, 0, 0), blur_amount=1.0)`: a glass made from its height
+  numpy=None, shift=None, fresnel_map=None, reflect=(0, 0, 0), blur_amount=1.0, frost=None, frost_blur=6,
+  frost_haze=0.3, frost_colour=(235, 235, 235), sheen=None, sheen_amount=0.1, sheen_colour=(255, 255, 255))`: a
+  glass made from its height
   map (greyscale, brighter is thicker) or a `shift` map made beforehand by `tools/glass_maps.py`. Make it once,
   while loading (0.3 to 0.65 s on the Brick at 992 x 584); one Glass can bake many pictures. The settings are in
   [glass.md](glass.md#the-settings). `size`, `reach` (the most a pixel moves), `use_numpy`.
@@ -189,6 +191,8 @@ b.dirty(rect)               # behind changed in rect: re-bake that part
   `gpu(screen)` as in `brick_ui.ontop`.
 - `slab(size, edge=24, radius=32, top=200)`: a height map of a flat slab with rounded corners and a bevelled edge.
 - `dome(size, top=255, base=0)`: a height map of a round bulge that magnifies evenly (a lens, a watch crystal).
+- `bands(size, angle=-30.0, width=60, gap=140, soft=0.5, top=255, seed=1)`: a sheen map of soft parallel bands of
+  light across a face, for `Glass(sheen=...)`.
 - `thickness_surface(surf, size)`: a map checked for size and made ready (`Glass` uses it).
 - `RUNS_A_STEP`, `LINE_COST`, `TILE`, `NP_PIXELS`: how big a step of the bake is (about a millisecond each on the
   Brick).

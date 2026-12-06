@@ -37,6 +37,7 @@ done there (the texture is updated by the re-baked rect only); the bake itself i
 from __future__ import annotations
 
 import math
+import random
 import re
 import time
 from array import array
@@ -189,6 +190,11 @@ class Glass:
     colour multiplied in at full thickness, and how much. haze and haze_colour: how far toward that colour full
     thickness goes (contrast lost); haze_colour None is the mean colour of what is behind, so smoked plastic loses
     contrast without going milky. numpy: None uses it if it is there, False never.
+
+    frost: greyscale, where the plastic is frosted or stippled (its texture can be in the map): there the view is
+    blurred by about frost_blur pixels and hazed toward frost_colour by frost_haze, so it scatters, not just bends.
+    sheen: greyscale, light reflected off the face (soft diagonal bands: see bands()), added as sheen_colour x
+    sheen_amount x the map. Both are worked out once, here; frost costs one more blur in the bake, sheen nothing.
     """
 
     def __init__(self, height: pygame.Surface | None = None, bend: float = 6.0, ghost: float = 0.0,
@@ -196,12 +202,15 @@ class Glass:
                  tint=(255, 255, 255), tint_amount: float = 0.0, haze: float = 0.0, haze_colour=(128, 128, 128),
                  thickness: pygame.Surface | None = None, soften: int = 0, numpy: bool | None = None,
                  shift: pygame.Surface | None = None, fresnel_map: pygame.Surface | None = None,
-                 reflect=(0, 0, 0), blur_amount: float = 1.0):
+                 reflect=(0, 0, 0), blur_amount: float = 1.0, frost: pygame.Surface | None = None,
+                 frost_blur: int = 6, frost_haze: float = 0.3, frost_colour=(235, 235, 235),
+                 sheen: pygame.Surface | None = None, sheen_amount: float = 0.1, sheen_colour=(255, 255, 255)):
         given = height if height is not None else shift if shift is not None else thickness
         if given is None:
             raise ValueError("a Glass needs a height map or a shift map")
         self.size = w, h = given.get_size()
-        for name, m in (("height", height), ("shift", shift), ("thickness", thickness), ("fresnel_map", fresnel_map)):
+        for name, m in (("height", height), ("shift", shift), ("thickness", thickness), ("fresnel_map", fresnel_map),
+                        ("frost", frost), ("sheen", sheen)):
             if m is not None and m.get_size() != self.size:
                 raise ValueError("the %s map must be the size of the others: %s, not %s" % (name, self.size,
                                                                                          m.get_size()))
@@ -286,13 +295,18 @@ class Glass:
         # what is multiplied in: the tint by thickness, the fresnel darkening, and the haze's share (haze is
         # out * (1 - a) + colour * a: the first part multiplied here, the second added below)
         haze = min(1.0, max(0.0, haze))
+        fr = _red(thickness_surface(frost, self.size)) if frost is not None else None
+        fh = min(1.0, max(0.0, frost_haze)) if fr is not None else 0.0
         self.mult = None
-        if tint_amount > 0 or f is not None or haze > 0:
+        if tint_amount > 0 or f is not None or haze > 0 or fh > 0:
             self.mult = _looked_up(t, self.size, _colours(lambda b: [
                 (255 - (255 - c) * b / 255 * tint_amount) * (1 - haze * b / 255) for c in tint[:3]]))
             if f is not None:
                 self.mult.blit(_looked_up(f, self.size, _colours(lambda b: [255 - b] * 3)), (0, 0),
                                special_flags=pygame.BLEND_RGB_MULT)
+            if fh > 0:  # the frost's haze: out * (1 - a) + frost_colour * a, a = frost_haze x the map
+                self.mult.blit(_looked_up(fr, self.size, _colours(lambda b: [255 * (1 - fh * b / 255)] * 3)),
+                               (0, 0), special_flags=pygame.BLEND_RGB_MULT)
         # what is added: the haze's colour by thickness, the room seen in the edges, and the shine
         self.add = None
         self.haze_weight = None  # with haze_colour None: the haze's weight, for each Bake to colour by its mean
@@ -302,6 +316,12 @@ class Glass:
             self._add(_looked_up(t, self.size, _colours(lambda b: [c * haze * b / 255 for c in haze_colour[:3]])))
         if f is not None and any(reflect[:3]):
             self._add(_looked_up(f, self.size, _colours(lambda b: [c * b / 255 for c in reflect[:3]])))
+        if fh > 0 and any(frost_colour[:3]):
+            self._add(_looked_up(fr, self.size, _colours(lambda b: [c * fh * b / 255 for c in frost_colour[:3]])))
+        if sheen is not None and sheen_amount > 0:
+            sa = min(1.0, sheen_amount)
+            self._add(_looked_up(_red(thickness_surface(sheen, self.size)), self.size,
+                                 _colours(lambda b: [c * sa * b / 255 for c in sheen_colour[:3]])))
         lx, ly = light
         ll = max(abs(lx), abs(ly)) or 1.0
         lx, ly = lx / ll, ly / ll  # the larger weight 1, so the usual diagonal light needs no scaling
@@ -341,8 +361,17 @@ class Glass:
                                  special_flags=pygame.BLEND_RGB_MULT)
         else:
             self.blur = 0
-        self.halo = 2 * self.blur if self.blur > 1 else 0
-        k = max(1, self.blur)  # effect tiles: whole blur steps, so the blur's grid is the same in every tile
+        # the frost: out * (1 - m) + blurred harder * m, m = the frost map (before the blur, tint and haze above)
+        self.frost_blur = max(0, int(frost_blur)) if fr is not None else 0
+        self.frost_in = self.frost_keep = None
+        if self.frost_blur > 1:
+            self.frost_in = _looked_up(fr, self.size, _colours(lambda b: [b] * 3))
+            self.frost_keep = _looked_up(fr, self.size, _colours(lambda b: [255 - b] * 3))
+        else:
+            self.frost_blur = 0
+        # effect tiles: whole steps of every blur, so each blur's grid is the same in every tile, and the same halo
+        k = math.lcm(max(1, self.blur), max(1, self.frost_blur))
+        self.halo = 2 * k if k > 1 else 0
         self.tile = (-(-TILE[0] // k) * k, -(-TILE[1] // k) * k)
         # how far round a part its effects read the bent view: the blur's halo and the ghost's move
         self.margin = self.halo + max(abs(v) for v in self.ghost_offset) * (self.ghost > 0)
@@ -558,7 +587,7 @@ class Bake:
         del tmp, stage
 
     def _effects(self, cell: pygame.Rect, r: pygame.Rect) -> None:
-        """next[cell & r] = the bent view with ghost, blur, tint, fresnel, haze and shine. The cells are a fixed grid
+        """next[cell & r] = the bent view with ghost, frost, blur, tint, fresnel, haze, shine and sheen. The cells are a fixed grid
         and each is worked on with the same halo round it, so a part re-baked comes out the same as a whole bake."""
         g = self.glass
         t = cell.clip(r)
@@ -576,6 +605,12 @@ class Bake:
             gh.blit(g.ghost_in, (0, 0), e, special_flags=mul)
             eff.blit(g.ghost_keep, (0, 0), e, special_flags=mul)
             eff.blit(gh, (0, 0), special_flags=add)
+        if g.frost_in is not None:
+            fk = g.frost_blur
+            fz = pygame.transform.smoothscale(pygame.transform.smoothscale(eff, (e.w // fk, e.h // fk)), e.size)
+            fz.blit(g.frost_in, (0, 0), e, special_flags=mul)
+            eff.blit(g.frost_keep, (0, 0), e, special_flags=mul)
+            eff.blit(fz, (0, 0), special_flags=add)
         if g.soft_mult is not None:
             soft = pygame.transform.smoothscale(pygame.transform.smoothscale(eff, (e.w // k, e.h // k)), e.size)
             soft.blit(g.soft_mult, (0, 0), e, special_flags=mul)
@@ -647,3 +682,36 @@ def dome(size, top: int = 255, base: int = 0) -> pygame.Surface:
                 v = round(base + (top - base) * (1 - r2))
                 small.set_at((x, y), (v, v, v))
     return pygame.transform.smoothscale(small, (max(1, w), max(1, h)))
+
+
+def bands(size, angle: float = -30.0, width: int = 60, gap: int = 140, soft: float = 0.5, top: int = 255,
+          seed: int = 1) -> pygame.Surface:
+    """A sheen map: soft parallel bands of light across the face, at angle degrees from level (minus: rising to the
+    right), about width pixels wide, gap pixels apart (varied a little by seed), soft 0..1 how gradual their edges
+    are. For Glass(sheen=...)."""
+    w, h = size
+    rad = math.radians(angle)
+    ux, uy = math.sin(-rad), math.cos(rad)  # across the bands (screen y is down)
+    span = int(abs(w * ux) + abs(h * uy)) + 2
+    lo = min(0.0, w * ux) + min(0.0, h * uy)
+    rnd = random.Random(seed)
+    line = [0.0] * span  # the light along a line across the bands
+    at = rnd.uniform(0, gap)
+    while at < span + width:
+        bw = width * rnd.uniform(0.5, 1.2)
+        v = top * rnd.uniform(0.4, 1.0)
+        edge = max(1.0, bw * min(1.0, max(0.0, soft)) / 2)
+        for i in range(max(0, int(at - bw / 2 - edge)), min(span, int(at + bw / 2 + edge) + 1)):
+            d = abs(i - at) - bw / 2
+            k = 1.0 if d <= -edge else 0.0 if d >= edge else 0.5 - 0.5 * math.sin(math.pi / 2 * d / edge)
+            line[i] = max(line[i], v * k)
+        at += gap * rnd.uniform(0.6, 1.4)
+    n = 4  # worked out every 4 pixels, then grown smoothly to size
+    sw, sh = max(1, -(-w // n)), max(1, -(-h // n))
+    small = _plain((sw, sh))
+    for y in range(sh):
+        for x in range(sw):
+            v = round(line[min(span - 1, max(0, int(x * n * ux + y * n * uy - lo)))])
+            small.set_at((x, y), (v, v, v))
+    out = pygame.transform.smoothscale(small, (sw * n, sh * n)).subsurface((0, 0, w, h)).copy()
+    return out

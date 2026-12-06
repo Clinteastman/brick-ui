@@ -239,3 +239,71 @@ def test_glass_maps_tool(tmp_path):
     assert s[20, 30, 1] == 128 and s[0, 0, 0] == 128
     shift = pygame.image.load(str(tmp_path / "s.png"))
     assert glass.Glass(shift=shift).reach == 14  # the ramp's cliff edges reach the most
+
+
+def test_frost_blurs_and_hazes_only_where_it_is_set():
+    behind = stripes()
+    flat = pygame.Surface(SIZE)
+    flat.fill((0, 0, 0))
+    frost = pygame.Surface(SIZE)
+    frost.fill((0, 0, 0))
+    frost.fill((255, 255, 255), (120, 0, 120, 160))
+    out = glass.Glass(flat, bend=0, frost=frost, frost_blur=16, frost_haze=0.5,
+                      frost_colour=(255, 255, 255)).bent(behind)
+    assert same(out, behind, (0, 0, 100, 160))  # no frost: as it was
+    # frosted: the stripes are smeared and lifted toward white
+    row = [out.get_at((x, 50))[:3] for x in range(160, 200)]
+    assert max(c[0] for c in row) - min(c[0] for c in row) < 60
+    assert min(c[2] for c in row) > 100
+
+
+def test_sheen_adds_its_colour_by_the_map():
+    behind = pygame.Surface(SIZE)
+    behind.fill((40, 40, 40))
+    flat = pygame.Surface(SIZE)
+    flat.fill((0, 0, 0))
+    sheen = pygame.Surface(SIZE)
+    sheen.fill((0, 0, 0))
+    sheen.fill((255, 255, 255), (0, 0, 60, 160))
+    out = glass.Glass(flat, bend=0, sheen=sheen, sheen_amount=0.5).bent(behind)
+    assert abs(out.get_at((10, 10))[0] - (40 + 128)) <= 2
+    assert out.get_at((100, 10))[:3] == (40, 40, 40)
+
+
+def test_bands_make_soft_diagonal_light():
+    b = glass.bands((200, 120), angle=-30, width=20, gap=50)
+    assert b.get_size() == (200, 120)
+    values = {b.get_at((x, 60))[0] for x in range(200)}
+    assert max(values) > 100 and min(values) == 0 and len(values) > 10  # bands, with soft edges
+
+
+@pytest.mark.parametrize("rect", [(0, 0, 8, 8), (37, 91, 61, 13), (200, 30, 30, 30)])
+def test_a_part_rebaked_matches_a_whole_bake_with_frost(rect):
+    behind = stripes()
+    frost = glass.slab(SIZE, edge=10, top=255)
+    g = glass.Glass(glass.slab(SIZE, edge=30), frost=frost, frost_blur=4, sheen=glass.bands(SIZE), **ALL)
+    assert g.halo == 2 * 12  # blur 3 and frost 4: whole steps of both
+    b = g.bake(behind)
+    b.finish()
+    behind.fill((0, 255, 0), rect)
+    b.dirty(rect)
+    b.finish()
+    assert same(b.surface, g.bent(behind))
+
+
+def test_glass_maps_bend_by_thickness_frost_and_dimples():
+    np = pytest.importorskip("numpy")
+    import glass_maps
+
+    t = np.array([[0, 64, 255]], np.float64)
+    w = glass_maps.by_thickness(t, thin=0.1, power=1.0)
+    assert np.allclose(w, [[0.1, 0.1 + 0.9 * 64 / 255, 1.0]])
+    h = np.tile(np.linspace(0, 1, 40), (10, 1))
+    thick = np.zeros((10, 40))
+    thick[:, 20:] = 255
+    s = glass_maps.shift_map(h, per_slope=200, most=14, smooth=0, weight=glass_maps.by_thickness(thick))
+    assert s[5, 10, 0] == 128 and s[5, 30, 0] > 128  # thin: no bend; thick: bent
+    f = glass_maps.frost_map(thick, start=180)
+    assert f[:, :20].max() == 0 and f[:, 24:].min() > 0
+    dx, dy = glass_maps.dimples(np.ones((10, 10)), cell=5, depth=2)
+    assert dx[0, 0] > 0 and dx[0, 4] < 0 and abs(dx).max() <= 2
