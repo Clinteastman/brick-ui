@@ -6,7 +6,8 @@
   4 px square with a 1 px dark gap (half-lit corners), and no glow. On the Brick's 400 ppi screen the old soft,
   glowing 4 px dots ran together into flat blue. Chosen from mock-ups at 4, 5 and 6 px; `DotMatrix(pitch=4)`
   still takes 4 px. 6 px is not offered (`ValueError`, as for 3): the layouts assume letters no taller than 5 px
-  dots, and at 6 px text ran into text on five gallery screens. The few px past the last whole dot (right and bottom) are gap.
+  dots, and at 6 px text ran into text on five gallery screens. Every whole dot is used (256 x 192 at
+  4 px, 204 x 153 at 5); the few px past the last whole dot (right and bottom) are gap.
 - **Everything on whole dots**: on a dot grid the Painter draws lines, `lines`, box edges, outlined polygons and
   rings as whole dots (Bresenham and midpoint circles on the grid, at least one dot thick), boxes from dot edge to
   dot edge, and `dots.dot` as the display's own dot. The look takes one pixel from the middle of each dot (no

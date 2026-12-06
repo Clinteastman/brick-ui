@@ -122,3 +122,21 @@ def test_an_empty_rect_draws_nothing_on_the_grid():
     p.rect((242, 242, 242), (100, 100, 0, 26))  # parts.progress() at 0%
     p.rect((242, 242, 242), (100, 200, 300, 0))
     assert pygame.image.tobytes(s, "RGB") == pygame.image.tobytes(before, "RGB")
+
+
+@pytest.mark.parametrize("pitch", dm.PITCHES)
+def test_every_whole_dot_is_used_up_to_the_screen_edge(pitch):
+    """At 4 px the dots fill the Brick's screen exactly (256 x 192): a box round the whole screen lights the last
+    dot column and row, on the CPU, whole and partial."""
+    look = dm.DotMatrix(pitch=pitch)
+    assert look.grid((W, H)) == (W // pitch, H // pitch)
+    for partial in (False, True):
+        s = pygame.Surface((W, H))
+        p = Painter(s, look, partial=partial)
+        p.fill((0, 0, 0))
+        n = pitch
+        p.rect((242, 242, 242), (0, 0, W // n * n, H // n * n), 2)
+        p.finish() if not partial else p.finish([pygame.Rect(0, 0, W, H)])
+        last_x, last_y = (W // n - 1) * n + n // 2 + 1, (H // n - 1) * n + n // 2 + 1
+        assert s.get_at((last_x, 302))[:3] != look.preset.gap, partial  # right edge lit (302: inside a dot)
+        assert s.get_at((302, last_y))[:3] != look.preset.gap, partial  # bottom edge lit

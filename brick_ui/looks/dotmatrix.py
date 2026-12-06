@@ -59,10 +59,8 @@ def dot_level(rgb) -> float:
 
 
 def grid_size(w: int, h: int, pitch: int = PITCH) -> tuple[int, int]:
-    """How many dots across and down fit a w x h screen, each with its middle pixel inside the screen
-    (204 x 153 at 5 px on the Brick)."""
-    o = pitch // 2
-    return max(1, (w - o) // pitch), max(1, (h - o) // pitch)
+    """How many whole dots across and down fit a w x h screen (204 x 153 at 5 px on the Brick, 256 x 192 at 4)."""
+    return max(1, w // pitch), max(1, h // pitch)
 
 
 def dot_cover(pitch: int = PITCH) -> list[list[float]]:
@@ -263,7 +261,7 @@ class DotMatrix(Look):
         dw, dh = self._grid
         dots = pygame.Rect(0, 0, dw, dh)
         if rects is None:
-            pygame.transform.scale(s.subsurface(self.area().move(o, o)), (dw, dh), self._dots)
+            self._sample(s, self.area(), dots)
             self._lit.blit(self._coloured(dots), (0, 0))
             self._layers_ok = True
             self._show(s, dots)
@@ -278,10 +276,33 @@ class DotMatrix(Look):
             if not (a.w and a.h):
                 continue
             d = areas.scaled(a, p)
-            pygame.transform.scale(self._raw.subsurface(a.move(o, o)), d.size, self._dots.subsurface(d))
+            self._sample(self._raw, a, d)
             self._lit.blit(self._coloured(d), d)
             self._show(s, d)
         self._edge(s, rects)
+
+    def _sample(self, src: pygame.Surface, a: pygame.Rect, d: pygame.Rect) -> None:
+        """The middle pixel of each dot of a (px, on whole dots) into self._dots at d (dots). Nearest scaling takes
+        the first pixel of each dot, so the source is moved half a dot; where that runs past the frame (a last dot
+        column or row that reaches its edge, as at 4 px on the Brick) those dots are taken on their own."""
+        p, o = self.pitch, self.pitch // 2
+        moved, bounds = a.move(o, o), src.get_rect()
+        if bounds.contains(moved):
+            pygame.transform.scale(src.subsurface(moved), d.size, self._dots.subsurface(d))
+            return
+        cw = d.w - (1 if moved.right > bounds.right else 0)
+        ch = d.h - (1 if moved.bottom > bounds.bottom else 0)
+        scale = pygame.transform.scale
+        if cw and ch:
+            scale(src.subsurface(moved.x, moved.y, cw * p, ch * p), (cw, ch), self._dots.subsurface(d.x, d.y, cw, ch))
+        if cw < d.w and ch:  # the last column, a pixel wide
+            scale(src.subsurface(moved.x + cw * p, moved.y, 1, ch * p), (1, ch),
+                  self._dots.subsurface(d.x + cw, d.y, 1, ch))
+        if ch < d.h and cw:  # the last row
+            scale(src.subsurface(moved.x, moved.y + ch * p, cw * p, 1), (cw, 1),
+                  self._dots.subsurface(d.x, d.y + ch, cw, 1))
+        if cw < d.w and ch < d.h:  # the corner
+            self._dots.set_at((d.x + cw, d.y + ch), src.get_at((moved.x + cw * p, moved.y + ch * p)))
 
     def _coloured(self, d: pygame.Rect) -> pygame.Surface:
         """Dots d (in dots) in their colours: off to lit (unlit is drawn a little above off), the backlight and the
