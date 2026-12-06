@@ -142,8 +142,8 @@ class Screen:
         self.renderer.target = None
         for rect, surf in kept:
             self._picture(surf, False).draw(dstrect=rect)
-        for surf, at in p.over:
-            self._picture(surf, True).draw(dstrect=at)
+        for thing in p.over:
+            thing.gpu(self)
         p.over.clear()
         p.kept.clear()
 
@@ -163,6 +163,17 @@ class Screen:
             t.blend_mode = gpu.BLEND
             got = self._pictures[id(surf)] = (surf, t)
         return got[1]
+
+    def texture_of(self, surf):
+        """The GPU texture of a surface drawn on top of the look, kept while the same surface comes again."""
+        return self._picture(surf, True)
+
+    def forget(self, surf=None) -> None:
+        """Drop the kept texture of a surface whose pixels changed in place (or all of them)."""
+        if surf is None:
+            self._pictures.clear()
+        else:
+            self._pictures.pop(id(surf), None)
 
     def grab(self) -> pygame.Surface:
         """What is on the screen now, as a surface (GPU: read back; slow, for tests and screenshots)."""

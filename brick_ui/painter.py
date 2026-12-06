@@ -16,6 +16,7 @@ from __future__ import annotations
 import pygame
 
 from . import looks as _looks
+from . import ontop as _ontop
 from .fonts import Letters
 from .style import (AMBER, BG, BODY, BIG, DIM, FOOT, FOOT_RULE, H, INK, LEFT, LINE, RIGHT, RULE_W, SHADE_ALPHA,
                     SMALL, TITLE_BAR, TITLE_RULE, TITLE_Y, W)
@@ -155,8 +156,8 @@ class Painter:
     def darken(self) -> None:
         """For a box over the screen: what is behind goes dark. Pictures waiting to go on top go into the frame
         first (behind the shade, so a box drawn next covers them)."""
-        for surf, at in self.over:
-            self.s.blit(surf, at)
+        for thing in self.over:
+            thing.soft(self.s)
         self.over.clear()
         self.kept.clear()
         shade = pygame.Surface(self.s.get_size(), pygame.SRCALPHA)
@@ -179,8 +180,23 @@ class Painter:
         surf = picture_surface(img, box.w, box.h, _looks.Look(self.look.dimmer))
         at = surf.get_rect(center=box.center)
         self.s.fill(BG, at)
-        self.over.append((surf, at))
+        self.over.append(_ontop.Picture(surf, at))
         return at
+
+    def warp(self, picture: pygame.Surface, rows, brightness: float = 1.0) -> None:
+        """A picture as a flat card turned in 3D, on top of the look: rows of (src_y0, src_y1, dst_x0, dst_x1,
+        dst_y0, dst_y1), one horizontal strip each (see ontop.py). brightness 0..1 dims the whole card. Pass the
+        same surface each frame (it is kept on the GPU); for new pixels pass a new surface."""
+        self.over.append(_ontop.Warp(picture, rows, brightness * self.look.light))
+
+    def quad(self, points, colour) -> None:
+        """A flat convex 4-point shape in one colour, on top of the look (a card's thickness edge)."""
+        f = self.look.light
+        self.over.append(_ontop.Quad(points, tuple(round(c * f) for c in colour[:3])))
+
+    def shadow(self, points, softness: float = 24, darkness: float = 0.5) -> None:
+        """A soft dark patch over the box round these points, on top of the look, under what is drawn next."""
+        self.over.append(_ontop.Shadow(points, softness, darkness))
 
     def keep(self, rect) -> None:
         """Keep this part of the frame (already drawn) out of the look: finish() puts it back as drawn."""
@@ -191,8 +207,10 @@ class Painter:
         once per frame, before pygame.display.flip()."""
         kept = [(self.s.subsurface(r).copy(), r) for r in self.kept if r.w and r.h]
         self.look.finish(self.s)
-        for surf, at in kept + self.over:
+        for surf, at in kept:
             self.s.blit(surf, at)
+        for thing in self.over:
+            thing.soft(self.s)
         self.over.clear()
         self.kept.clear()
 
