@@ -14,6 +14,9 @@
   blurs and hazes stippled plastic, `--dimple` makes the stipple's bumps scramble what is behind, and `sheen=`
   adds soft diagonal reflections (`glass.bands()`), the bumps' highlights (`glass_maps.facets()`) and light caught by
   the edges (`glass_maps.glints()`).
+- Glass without numpy: a line with more runs than a bake step takes (fine stipple) is now baked over several
+  steps, so a step stays near a millisecond (it reached 9.7 ms a frame on the Brick with the tuned shells).
+  The tuned shells' Brick numbers are in `bench/` and `docs/glass.md`.
 - Gallery: a `glass` scene.
 
 ## 0.3.0 (December 2026)
