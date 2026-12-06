@@ -75,9 +75,10 @@ class FakeScreen:
 
     def __init__(self, real=60.3):
         self.real = real
-        self.shown_at = self.ready_at = None
+        self.shown_at = self.ready_at = self.hold_until = None
 
     def show(self, ready):
+        ready = max(ready, self.hold_until or 0.0)  # Screen.show() sleeps until hold_until
         self.ready_at = ready
         self.shown_at = math.ceil(ready * self.real + 1e-9) / self.real
         return self.shown_at
@@ -102,6 +103,24 @@ def test_moving_frames_land_on_every_second_vsync(work_ms, real):
             now[0] += max(pacer.timeout(moving=True), 1e-4)
     gaps = {round((b - a) * real) for a, b in zip(shown[5:], shown[6:])}
     assert gaps == {2}, gaps
+
+
+@pytest.mark.parametrize("real", [59.7, 60.0, 60.3])
+@pytest.mark.parametrize("works", [(3, 26), (2, 30, 8), (26, 3, 3)])
+def test_frames_of_very_different_lengths_still_land_two_vsyncs_apart(works, real):
+    """Quick and slow frames mixed (each under 33 ms): a quick frame is held for its own vsync, so none shows early."""
+    now = [0.0]
+    screen = FakeScreen(real)
+    pacer = Pacer(fps=30, clock=lambda: now[0], screen=screen)
+    shown = []
+    while len(shown) < 200:
+        if pacer.due(moving=True):
+            shown.append(screen.show(now[0] + works[len(shown) % len(works)] / 1000))
+            now[0] = screen.shown_at
+        else:
+            now[0] += max(pacer.timeout(moving=True), 1e-4)
+    gaps = [round((b - a) * real) for a, b in zip(shown[10:], shown[11:])]
+    assert set(gaps) == {2}, gaps[:20]
 
 
 def test_frame_rate_is_one_constant(monkeypatch):

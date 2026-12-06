@@ -15,9 +15,10 @@
   reels), never faster, whatever the display could do.
 - Given the Screen on the GPU path (Pacer(look, screen=screen)), moving frames are paced to the screen's refresh:
   every second vsync for 30 on a 60 Hz panel, so they are evenly spaced and never judder. A rate that is not a
-  whole step of the refresh goes down to the next one (24 on 60 Hz: every third vsync, 20 a second). The timer
-  runs at exactly that step and is nudged after each frame by how long present() waited for the vsync, so frames
-  are ready about half a refresh early and stay there even when the panel runs a little fast or slow.
+  whole step of the refresh goes down to the next one (24 on 60 Hz: every third vsync, 20 a second). When
+  present() says where the vsync is (it waited for it), the next frame starts at once and its present() is held
+  until just after the vsync before its slot (screen.hold_until), so a quick frame never shows early and a slow
+  one (up to the whole step) still makes its slot. Otherwise a timer at exactly that step paces the frames.
 - wake() also tells the look (look.changed()), so a look that keeps work between frames (the VFD's glow) redoes
   it on the very next frame instead of up to two frames late.
 """
@@ -45,6 +46,7 @@ class Pacer:
         self.next = 0.0  # when the next moving frame is due
         self.drawn = 0
         self._seen = None  # the last vsync seen from the screen
+        self._vsync = None  # the time of the last vsync a frame was shown at, when present() said so
 
     def synced(self) -> bool:
         """Whether frames are paced to the screen's vsync (a Screen on the GPU path)."""
@@ -59,11 +61,7 @@ class Pacer:
         return 1 / self.fps
 
     def _follow_vsync(self) -> None:
-        """After a frame is shown: nudge the timer so frames are ready about half a refresh before their vsync.
-        present() waits for the vsync, so how long it waited says where the frame fell: a long wait means it was
-        ready early (start later), a short one that it nearly missed (start earlier). One frame moves it at most
-        1 ms, so a slow frame now and then changes nothing. A present() that did not wait says nothing: the timer
-        then runs as it is."""
+        """After a frame is shown: if present() waited, it returned at a vsync, so the grid of vsyncs is known."""
         shown = getattr(self.screen, "shown_at", None)
         if shown is None or shown == self._seen:
             return
@@ -74,7 +72,23 @@ class Pacer:
         waited = shown - ready
         period = 1 / self.screen.refresh
         if 0.0003 < waited < 2 * period:
-            self.next += max(-0.001, min(0.001, (waited - period / 2) / 2))
+            # present() waited, so it returned at a vsync: start the next frame now, with the most time before its
+            # slot, and hold its present() until just after the vsync before that slot (see _hold)
+            self._vsync = shown
+            self.next = min(self.next, shown)
+        else:
+            self._vsync = None  # no vsync seen: the timer runs on as it is
+
+    def _hold(self, moving: bool) -> None:
+        """Tell the screen the earliest time this frame may be presented: just after the vsync before its slot,
+        so a quick frame waits for its own vsync instead of showing a refresh early. A slow frame is not held."""
+        if self.screen is None or not self.synced():
+            return
+        hold = None
+        if moving and self._vsync is not None:
+            period = 1 / self.screen.refresh
+            hold = self._vsync + (round(self.interval() * self.screen.refresh) - 1) * period + 0.001
+        self.screen.hold_until = hold
 
     def wake(self) -> None:
         """The screen changed: draw it on the next due()."""
@@ -95,6 +109,7 @@ class Pacer:
             self.dirty = False
             step = self.interval()
             self.next = self.next + step if moving and self.next + step > now else now + step  # no catch-up
+            self._hold(moving)
             self.drawn += 1
             return True
         return False

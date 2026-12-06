@@ -53,6 +53,7 @@ class Screen:
         self.refresh = 0  # the screen's refresh rate in Hz on the GPU path (vsync), 0 when unknown
         self.shown_at = None  # time.monotonic() just after the last frame was shown (on the GPU path: at a vsync)
         self.ready_at = None  # time.monotonic() when the last frame was ready to show (before waiting for vsync)
+        self.hold_until = None  # set by a Pacer: present() not before this time.monotonic(), so it hits its vsync
 
     @classmethod
     def open(cls, size=(W, H), mode: str | None = None, fullscreen: bool | None = None, title: str = "brick-ui"):
@@ -136,6 +137,9 @@ class Screen:
             self.shown_at = time.monotonic()
             return
         self.compose(p, changed)
+        wait = (self.hold_until or 0) - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
         self.ready_at = time.monotonic()
         self.renderer.present()
         self.shown_at = time.monotonic()

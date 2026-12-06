@@ -130,7 +130,8 @@ screen.show(p)                              # instead of p.finish() and pygame.d
 - `close()`: free the GPU things and the window.
 - `refresh`: the screen's refresh rate in Hz on the GPU path (0 when unknown). `shown_at`: `time.monotonic()` just
   after the last frame was shown (on the GPU path: at its vsync). `ready_at`: when the last frame was ready, before
-  the wait for the vsync. The Pacer reads these.
+  the wait for the vsync. `hold_until`: set by the Pacer; `show()` does not present before it. The Pacer reads
+  and sets these.
 - `MODES`: `("auto", "gpu", "software")`.
 - `refresh_rate()`: the screen's refresh rate in Hz (60 when SDL does not say).
 

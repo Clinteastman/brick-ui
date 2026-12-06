@@ -6,8 +6,9 @@
   moving screens. An app that wants 60 sets `brick_ui.style.FRAME_RATE = 60` once at start, or passes
   `Pacer(fps=60)`. `FPS_MOVING` stays as the same number for older apps.
 - **Paced to the vsync**: `Pacer(look, screen=screen)` with a `Screen` on the GPU path lands moving frames on every
-  second refresh of a 60 Hz panel, evenly spaced, with no judder even when the panel runs at 59.7 or 60.3 Hz.
-  `Screen` gains `refresh`, `shown_at` and `ready_at`; `screen.refresh_rate()` and `pacer.synced()` are new.
+  second refresh of a 60 Hz panel, evenly spaced, with no judder even when the panel runs at 59.7 or 60.3 Hz or
+  frames take very different times (a quick frame's present is held for its own vsync).
+  `Screen` gains `refresh`, `shown_at`, `ready_at` and `hold_until`; `screen.refresh_rate()` and `pacer.synced()` are new.
 - **Cheaper frames**: still line pictures are drawn once and kept (a tight colour-keyed copy, fast to blit on the
   Brick); the VFD's GPU finish draws its wires as two textures instead of two fills per wire, and redoes its glow
   every third frame (or at once after `look.changed()`), as the CPU finish does.
