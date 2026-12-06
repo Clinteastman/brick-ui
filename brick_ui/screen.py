@@ -125,11 +125,12 @@ class Screen:
         pygame.mouse.set_visible(False)
 
     def show(self, p, changed=None) -> None:
-        """Finish and show the frame the Painter p drew on self.surface. changed: the rects that changed since the
-        last frame, if the app knows them (GPU path: only those are sent, a strip of 100 rows costs 0.8 ms on the
-        Brick against 2.9 ms for the whole frame). None sends the whole frame."""
+        """Finish and show the frame the Painter p drew on self.surface. changed: the rects drawn since the last
+        frame, if the app knows them; every pixel of each must have been drawn, and nothing outside them. GPU path:
+        only those are sent (a strip of 100 rows costs 0.8 ms on the Brick against 2.9 ms for the whole frame).
+        Software path: the look redoes only what they affect (p.finish(changed)). None: the whole frame."""
         if self.mode == "software":
-            p.finish()
+            p.finish(changed)
             if self.real is not None:
                 self.real.fill((0, 0, 0))
                 pygame.transform.smoothscale(self.surface, self.box.size, self.real.subsurface(self.box))
@@ -185,8 +186,23 @@ class Screen:
                 self._pictures.clear()
             t = gpu.from_surface(self.renderer, surf)
             t.blend_mode = gpu.BLEND
-            got = self._pictures[id(surf)] = (surf, t)
+            got = self._pictures[id(surf)] = [surf, t, None]
+        elif got[2] is not None:
+            self._upload(surf, got[1], got[2])
+            got[2] = None
         return got[1]
+
+    @staticmethod
+    def _upload(surf, t, rects) -> None:
+        """Send a kept picture's new pixels into its own texture: the whole of it, or only the rects (merged first,
+        as each upload has a fixed cost: about 1 ms on the Brick)."""
+        from . import areas
+
+        if rects is True:
+            t.update(surf)
+            return
+        for r in areas.merge(areas.clipped(rects, surf.get_rect())):  # clipped can make touching rects
+            t.update(surf.subsurface(r), r)
 
     def ready(self, surf: pygame.Surface) -> pygame.Surface:
         """A loaded picture in a layout quick to draw on this screen. Use it instead of convert_alpha(), which
@@ -199,8 +215,24 @@ class Screen:
         """The GPU texture of a surface drawn on top of the look, kept while the same surface comes again."""
         return self._picture(surf, True)
 
+    def changed(self, surf, rects=None) -> None:
+        """A kept picture (texture_of, or anything put on top) whose pixels changed in place: the next time it is
+        drawn its own texture is updated, only in rects (in the picture's own px) if given, else all of it. Much
+        cheaper than forget(), which makes a new texture and sends every pixel. Safe to call on any path: on the
+        software path, or for a picture not on the GPU yet, it does nothing."""
+        got = self._pictures.get(id(surf))
+        if got is None or got[0] is not surf:
+            return
+        if rects is None or got[2] is True:
+            got[2] = True
+        else:
+            from . import areas
+
+            got[2] = areas.merge((got[2] or []) + [pygame.Rect(r) for r in rects])
+
     def forget(self, surf=None) -> None:
-        """Drop the kept texture of a surface whose pixels changed in place (or all of them)."""
+        """Drop the kept texture of a surface (or all of them). For pixels changed in place, changed() is
+        cheaper."""
         if surf is None:
             self._pictures.clear()
         else:

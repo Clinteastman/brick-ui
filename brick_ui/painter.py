@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pygame
 
+from . import areas
 from . import looks as _looks
 from . import ontop as _ontop
 from .fonts import Letters
@@ -32,6 +33,8 @@ class Painter:
         self._text: dict = {}
         self.over: list = []  # (surface, where): true-colour pictures put on top by finish()
         self.kept: list = []  # rects of the frame kept out of the look by finish()
+        self._under: list = []  # (what was under, where) for each thing put on top in the last frame
+        self._finished_by = None  # the look the last frame was finished with
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
 
     def font(self, size: int) -> Letters:
@@ -207,15 +210,48 @@ class Painter:
         """Keep this part of the frame (already drawn) out of the look: finish() puts it back as drawn."""
         self.kept.append(pygame.Rect(rect).clip(self.s.get_rect()))
 
-    def finish(self) -> None:
+    def finish(self, changed=None) -> None:
         """End the frame: the look laid over it, then the kept parts and the true-colour pictures on top. Call it
-        once per frame, before pygame.display.flip()."""
-        kept = [(self.s.subsurface(r).copy(), r) for r in self.kept if r.w and r.h]
-        self.look.finish(self.s)
+        once per frame, before pygame.display.flip().
+
+        changed: the rects drawn since the last frame, when the app knows them; the look then redoes only what
+        they affect (VFD and dot-matrix cost about what plain costs when little changes). Every pixel of each
+        changed rect must have been drawn; outside them, leave the frame as the last finish left it. Things on top
+        (picture, warp, quad, shadow, keep) are added again every frame they show, as on the GPU path: last
+        frame's are taken off first. None (the default): the whole frame was drawn."""
+        s = self.s
+        rects = None if changed is None else areas.clipped(changed, s.get_rect())
+        if rects is not None:
+            for under, at in reversed(self._under):  # take last frame's things on top off again
+                for piece in areas.minus(at, rects):
+                    s.blit(under, piece, piece.move(-at.x, -at.y))
+        self._under = []
+        look = self.look
+        if rects is not None and self._finished_by is not None and look is not self._finished_by:
+            raw = self._finished_by.raw()  # a new look: start it from the frame as drawn, all of it
+            if raw is not None and raw.get_size() == s.get_size():
+                for r in rects:
+                    raw.blit(s, r, r)
+                s.blit(raw, (0, 0))
+            rects = None
+        self._finished_by = look
+        kept = [(s.subsurface(r).copy(), r) for r in self.kept if r.w and r.h]
+        if rects is not None and _takes_changed(look):
+            look.finish(s, rects)
+            raw = look.raw()
+            if raw is not None:  # a kept part may be outside the rects, where s is already finished
+                kept = [(raw.subsurface(r).copy(), r) for _surf, r in kept]
+        else:
+            look.finish(s)
         for surf, at in kept:
-            self.s.blit(surf, at)
+            self._under.append((s.subsurface(at).copy(), at))
+            s.blit(surf, at)
+        bounds = s.get_rect()
         for thing in self.over:
-            thing.soft(self.s)
+            at = thing.bounds().clip(bounds)
+            if at.w and at.h:
+                self._under.append((s.subsurface(at).copy(), at))
+            thing.soft(s)
         self.over.clear()
         self.kept.clear()
 
@@ -305,6 +341,22 @@ def steps(p: Painter, trail, step: int) -> None:
 
 
 _PICTURES: dict = {}
+
+
+_TAKES: dict = {}
+
+
+def _takes_changed(look) -> bool:
+    """Whether a look's finish() takes changed rects (a look of the app's own may only take the frame)."""
+    cls = type(look)
+    if cls not in _TAKES:
+        import inspect
+
+        try:
+            _TAKES[cls] = "changed" in inspect.signature(look.finish).parameters
+        except (TypeError, ValueError):
+            _TAKES[cls] = False
+    return _TAKES[cls]
 
 
 def forget_picture(img=None) -> None:

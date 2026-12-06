@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.1 (December 2026)
+
+- **Partial frames on the CPU path**: `p.finish(changed=[rects])`, `screen.show(p, changed)` on the software path
+  and `look.finish(s, changed)` redo only what the changed rects affect. VFD and dot-matrix keep their layers
+  between frames (the frame as drawn, the frame through the mesh or the dot grid, the small glows), bring them up
+  to date under each rect and rebuild the finished pixels in the rect grown by the glow's reach. The result is the
+  same as finishing the whole frame, pixel for pixel. The first frame, and the first after a new look, COLOUR or
+  DIMMER, is finished whole from the kept frame. Things on top are added every frame they show, as on the GPU path.
+- **GPU: pictures changed in place**: `screen.changed(surf, rects=None)` sends a kept picture's new pixels into
+  its own texture (only the rects, merged, if given) instead of `forget()` and a new texture each frame.
+- **`brick_ui.areas`**: rect helpers (merge, minus, aligned, grown, and `up`, a smooth grow that can be done one
+  part at a time).
+- The VFD glow and the dot-matrix glow are grown with that `up` (pixel centres where they were; the edge one
+  pixel shorter), so a part of the glow can be redone exactly.
+- **Bench**: `tape` and `tape-colour` screens, like Tape Deck's playing screen, passing `changed=`.
+
 ## 0.4.0 (December 2026)
 
 - **30 frames a second by default, set in one place**: `style.FRAME_RATE` (30) is the Pacer's default cap for
