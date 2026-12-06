@@ -307,7 +307,7 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
   8; 0 for plain). `start(surface, changed)`: the first step of such a look's `finish()`: keeps the frame as drawn
   and gives the rects to redo, or `None` for a whole finish. `raw()`: the frame as last drawn, kept by such a look
   (`None` for plain).
-- `REACH`: how far past those cells a partial finish writes on the frame, in px (VFD 40, dot-matrix 8, plain 0).
+- `REACH`: how far past those cells a partial finish writes on the frame, in px (VFD 40, dot-matrix one dot, plain 0).
   `redone`: the rects the last partial finish redid (`None` after a whole finish). `written(bounds)`: where the last
   `finish()` wrote on the frame: rects (none for plain), or `None` for all of it. The Painter uses it to put a live
   picture back only where the look wrote over it.
@@ -607,9 +607,10 @@ The 5 x 7 capitals, digits and punctuation.
 - `plain(text)`: the text in letters the alphabet has (capitals, accents dropped, curly quotes made plain), or
   None if it cannot be written.
 - `width(text, scale, grid=1)`, `height(scale, grid=1)`: how big.
-- `render(text, scale, colour, grid=1)`: a surface. Pass text through `plain()` first. On a grid (dot-matrix: 4)
-  sizes from the grid up keep their size with each letter pixel on whole dots; smaller sizes use the 3 x 5
-  `DOT_GLYPHS`, one dot a pixel (16 px a letter, 20 px tall).
+- `render(text, scale, colour, grid=1)`: a surface. Pass text through `plain()` first. On a grid (dot-matrix: 5)
+  sizes 2 and 3 use the 3 x 5 `DOT_GLYPHS`, one dot a pixel (20 px a letter, 25 px tall at 5 px); sizes from
+  `SMALL_BELOW` (4) up use the 5 x 7 letters with each pixel `dots_a_pixel(scale, grid)` dots square
+  (`max(1, round(scale / grid))`: one dot at size 4, 30 px a letter and 35 px tall).
 - `GLYPHS`, `DOT_GLYPHS`, `SWAP`.
 
 ## Inside the looks
@@ -622,6 +623,8 @@ You do not call these from an app. They are listed for people working on a look.
 - `ROLES`: the house colours checked for contrast (text, dim text, accent, rule). `NEEDS`: the least each needs.
 - `TEXT_FROM`: colours this bright or brighter count as text and are kept readable.
 - `WCAG_FLARE`, `DARK_FLARE`: the room light used for contrast at the top DIMMER step and below it.
+- `partial_ok(w, h)` (a `Look` method): whether a partial finish can work on a frame this size (by default only when it is
+  whole `GRID` cells; the dot-matrix look always can, as the edge past its last dot is gap).
 
 ### brick_ui.looks.vfd
 
@@ -639,11 +642,16 @@ You do not call these from an app. They are listed for people working on a look.
 
 ### brick_ui.looks.dotmatrix
 
-- `DotMatrix(dimmer, colour)`: the dot-matrix look. Adds `bright()` (the backlight at this DIMMER step, raised to
-  keep contrast) and `dot(level, f=None)` (the colour of a dot lit this much).
+- `DotMatrix(dimmer, colour, pitch=PITCH)`: the dot-matrix look, one dot every `pitch` px (4, 5 or 6; 5 is the
+  agreed one). Adds `pitch`, `bright()` (the backlight at this DIMMER step, raised to keep contrast),
+  `dot(level, f=None)` (the colour of a dot lit this much), `grid(size)` (dots across and down) and `area()` (the
+  px the dots cover; the rest is gap).
 - `dot_level(rgb)`: how lit the dots for a colour are, 0 to 1.
-- `dot_cover()`: how much of each pixel of one dot is dot. `dot_tile(gap=False)`, `mask_for(w, h, gap=False)`: the
-  dot mask (or the gap mask), made once.
+- `grid_size(w, h, pitch=PITCH)`: dots across and down for a screen (204 x 153 at 5 px on the Brick), each with its
+  middle pixel on the screen.
+- `dot_cover(pitch=PITCH)`: how much of each pixel of one dot is dot (a hard square, half-lit corners).
+  `dot_tile(gap=False, pitch=PITCH)`, `mask_for(w, h, gap=False, pitch=PITCH)`: the dot mask (or the gap mask),
+  made once.
 - `backlight(w, h)`: the backlight, brightest in the middle. `mid(colour)`: a colour in the middle of it.
-- Tuning constants: `PITCH` (4 px a dot), `GLOW`, `BACKLIGHT_MID`, `BACKLIGHT_EDGE`, `TEXT_MAX`, `DIM_FLOOR`,
-  `LIFT_FROM`.
+- Tuning constants: `PITCH` (5 px a dot), `PITCHES`, `DOT_SIZE` (px lit of each dot, by pitch), `CORNER`,
+  `BACKLIGHT_MID`, `BACKLIGHT_EDGE`, `TEXT_MAX`, `DIM_FLOOR`, `LIFT_FROM`.

@@ -150,23 +150,105 @@ class Painter:
         return lines
 
     # ---- lines and shapes, through the look
+    # On a dot grid (look.snap > 1) lines, boxes and rings are drawn as whole dots, as a dot-matrix display would:
+    # the look takes one pixel from the middle of each dot, so a thin line between dots would show only in places.
     def fill(self, colour=BG) -> None:
         self.s.fill(self.c(colour))
 
     def rect(self, colour, rect, width: int = 0) -> None:
-        pygame.draw.rect(self.s, self.c(colour), pygame.Rect(rect), width)
+        rect = pygame.Rect(rect)
+        n = self.look.snap
+        if n > 1:
+            x0, y0 = round(rect.x / n) * n, round(rect.y / n) * n
+            x1, y1 = max(x0 + n, round(rect.right / n) * n), max(y0 + n, round(rect.bottom / n) * n)
+            rect = pygame.Rect(x0, y0, x1 - x0, y1 - y0)
+            width = self._thick(width) * n if width > 0 else 0
+        pygame.draw.rect(self.s, self.c(colour), rect, width)
 
     def line(self, colour, a, b, width: int = 2) -> None:
+        if self.look.snap > 1:
+            self._dot_line(self.c(colour), a, b, self._thick(width))
+            return
         pygame.draw.line(self.s, self.c(colour), a, b, width)
 
     def lines(self, colour, points, width: int = 2, closed: bool = False) -> None:
+        if self.look.snap > 1:
+            c, t = self.c(colour), self._thick(width)
+            points = list(points)
+            for a, b in zip(points, points[1:] + (points[:1] if closed else [])):
+                self._dot_line(c, a, b, t)
+            return
         pygame.draw.lines(self.s, self.c(colour), closed, points, width)
 
     def circle(self, colour, centre, radius: int, width: int = 0) -> None:
+        n = self.look.snap
+        if n > 1 and width > 0:
+            self._dot_ring(self.c(colour), centre, radius, self._thick(width))
+            return
         pygame.draw.circle(self.s, self.c(colour), centre, radius, width)
 
     def polygon(self, colour, points, width: int = 0) -> None:
+        if self.look.snap > 1 and width > 0:
+            self.lines(colour, points, width, closed=True)
+            return
         pygame.draw.polygon(self.s, self.c(colour), points, width)
+
+    # ---- on a dot grid
+    def _thick(self, width: int) -> int:
+        """A line width in px as whole dots: at least one."""
+        return max(1, round(width / self.look.snap))
+
+    def _dots(self, shown, cells, thick: int) -> None:
+        """Light whole dots (cells, in dots), each thick dots square from its top left."""
+        n = self.look.snap
+        size = thick * n
+        o = (thick - 1) // 2
+        for cx, cy in cells:
+            self.s.fill(shown, ((cx - o) * n, (cy - o) * n, size, size))
+
+    def _dot_line(self, shown, a, b, thick: int) -> None:
+        """A line of whole dots from the dot under a to the dot under b (Bresenham)."""
+        n = self.look.snap
+        x0, y0, x1, y1 = (int(v // n) for v in (a[0], a[1], b[0], b[1]))
+        o = (thick - 1) // 2
+        if y0 == y1 or x0 == x1:  # straight: one fill
+            x, y = min(x0, x1) - o, min(y0, y1) - o
+            self.s.fill(shown, (x * n, y * n, (abs(x1 - x0) + thick) * n, (abs(y1 - y0) + thick) * n))
+            return
+        dx, dy = abs(x1 - x0), -abs(y1 - y0)
+        sx, sy = (1 if x1 > x0 else -1), (1 if y1 > y0 else -1)
+        err, cells = dx + dy, []
+        while True:
+            cells.append((x0, y0))
+            if x0 == x1 and y0 == y1:
+                break
+            e2 = 2 * err
+            if e2 >= dy:
+                err += dy
+                x0 += sx
+            if e2 <= dx:
+                err += dx
+                y0 += sy
+        self._dots(shown, cells, thick)
+
+    def _dot_ring(self, shown, centre, radius: float, thick: int) -> None:
+        """A ring of whole dots round the dot under centre, radius in px (midpoint circle, in dots)."""
+        n = self.look.snap
+        cx, cy = int(centre[0] // n), int(centre[1] // n)
+        cells = set()
+        for k in range(thick):
+            r = max(0, round(radius / n) - k)
+            x, y, err = r, 0, 1 - r
+            while x >= y:
+                for px, py in ((x, y), (y, x), (-y, x), (-x, y), (-x, -y), (-y, -x), (y, -x), (x, -y)):
+                    cells.add((cx + px, cy + py))
+                y += 1
+                if err < 0:
+                    err += 2 * y + 1
+                else:
+                    x -= 1
+                    err += 2 * (y - x) + 1
+        self._dots(shown, cells, 1)
 
     def ghost_polygon(self, points) -> None:
         """An unlit segment in the look's ghost grey (the look dims it with the DIMMER)."""
@@ -515,6 +597,9 @@ class Painter:
         """Button hints after a rule: the button in white, what it does in DIM. "hold:a" is "HOLD A"; "logo"
         draws the logo mark; an empty button shows the words alone."""
         self.rule(FOOT_RULE)
+        # on a dot grid the gaps are whole dots, wide enough to read as gaps between dot letters
+        n = self.look.snap
+        between = 12 if n == 1 else 3 * n
         parts = []  # (button name or "logo", what, width of the button part, width of the words)
         for button, what in hints:
             key = button.replace("hold:", "")
@@ -524,11 +609,12 @@ class Painter:
             name = BUTTON_NAMES.get(key, key.upper())
             if button.startswith("hold:"):
                 name = "HOLD " + name
-            parts.append((name, what, self.width(name, self.small) + 12 if name else 0, self.width(what, self.small)))
+            parts.append((name, what, self.width(name, self.small) + between if name else 0,
+                          self.width(what, self.small)))
         # all of them with the usual gap if they fit, else a tighter gap, else as many as fit (never one cut off)
-        gap = 26
+        gap = 26 if n == 1 else 6 * n
         if LEFT + sum(b + w for _n, _w, b, w in parts) + gap * (len(parts) - 1) > RIGHT:
-            gap = 16
+            gap = 16 if n == 1 else 4 * n
         x = LEFT
         for name, what, bw, ww in parts:
             if x + bw + ww > RIGHT:

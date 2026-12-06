@@ -36,7 +36,7 @@ which: `screen.show(p, changed=[rects])`, or `p.finish(changed=[rects])` without
 - **CPU path**: the look redoes only what the rects affect. VFD and dot-matrix keep their layers between frames
   (the frame as drawn, the frame through the mesh or the dot grid, the small glows) and bring them up to date under
   each rect only; the finished pixels are rebuilt in each rect grown by the glow's reach (VFD 40 px, dot-matrix
-  8 px). It comes out exactly as finishing the whole frame would (tests check it).
+  half a dot). It comes out exactly as finishing the whole frame would (tests check it).
 - **GPU path**: only the rects are sent. For a picture on top that you redraw in place (a true-colour reel),
   call `screen.changed(surf)` (or `screen.changed(surf, rects)`): its own texture gets the new pixels. Do not
   `forget()` it each frame: that makes a new texture and sends it all, about 1 ms on the Brick.

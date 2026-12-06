@@ -186,11 +186,12 @@ def test_keep_puts_a_part_back_as_drawn(screen):
 
 
 def test_text_lands_on_the_dot_grid(screen):
-    p = Painter(screen, looks.make("dotmatrix"))
+    look = looks.make("dotmatrix")
+    p = Painter(screen, look)
     p.fill()
     p.text(41, 30, "I", 4)
-    xs = [x for x in range(30, 60) if screen.get_at((x, 34))[0]]
-    assert xs and xs[0] % 4 == 0
+    xs = [x for x in range(30, 70) if screen.get_at((x, 32))[0]]
+    assert xs and xs[0] % look.snap == 0
 
 
 def test_forget_picture_shows_new_content(screen):

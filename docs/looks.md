@@ -7,7 +7,7 @@ Apps never draw a look themselves: they draw the screen through the Painter, and
 |---|---|---|
 | ![plain](../gallery/plain/list.png) | `plain` | The house style as it is: white text on black, one amber accent. |
 | ![VFD](../gallery/vfd/list.png) | `vfd` | An 80s hi-fi vacuum fluorescent display: phosphor light through a hex mesh, a soft glow, grey unlit segments, faint grid wires. Big numbers become 7-segment counters with ghost 8s. |
-| ![dot-matrix](../gallery/dotmatrix/list.png) | `dotmatrix` | An early-2000s car-stereo LCD in deep blue: 256 x 192 rounded dots with dark gaps, a glow that makes bright dots pop, a backlight brighter in the middle. Text lights whole dots: sizes 4 and up keep their size, sizes 2 and 3 use a 3 x 5 dot alphabet (16 px a letter, 20 px tall, so size 2 text is wider and taller than in the other looks). |
+| ![dot-matrix](../gallery/dotmatrix/list.png) | `dotmatrix` | An early-2000s car-stereo LCD in deep blue: 204 x 153 dots, one every 5 px, each a hard square with a dark gap round it (so they read as dots on the Brick's 400 ppi screen), unlit dots faintly showing, a backlight brighter in the middle, no glow. Text, lines, boxes and rings light whole dots: sizes 2 and 3 use a 3 x 5 dot alphabet (20 px a letter, 25 px tall), sizes 4 and up the 5 x 7 one (30 px a letter, 35 px tall at size 4). So text is bigger than in the other looks, and long lines are cut sooner. |
 
 ```python
 from brick_ui import looks
@@ -27,8 +27,8 @@ A look has two jobs, and both are cheap enough for every frame on the Brick:
    `look.colour(c)`. That is a dictionary lookup after the first time. The VFD turns white text into phosphor
    blue-green; the dot-matrix turns colours into how lit their dots are.
 2. **Once the frame is drawn, it lays its texture over it.** `p.finish()` calls `look.finish(surface)`. The VFD
-   multiplies by its mesh, adds the glow and the wires. The dot-matrix shrinks the frame to its dot grid, colours
-   the dots and multiplies by a dot mask. The surfaces it uses are made once, on the first frame.
+   multiplies by its mesh, adds the glow and the wires. The dot-matrix takes one pixel from the middle of each dot,
+   colours the dots and lays the gaps over them. The surfaces it uses are made once, on the first frame.
 
 Each look also has:
 
@@ -36,8 +36,9 @@ Each look also has:
 - **A DIMMER** of 4 steps. See [dimmer.md](dimmer.md).
 - `digits`: how `pictures.big_number()` draws numbers: `"lines"` (thin strokes) or `"segments"` (the VFD's
   7-segment counter).
-- `snap`: text is placed on a grid this many pixels wide, and each letter pixel covers whole cells of it (4 for
-  the dot-matrix, 1 for the others). `p.width()` gives the width as drawn, so `fit` and `wrap` stay right.
+- `snap`: the look's dot grid in px (5 for the dot-matrix, 1 for the others). On a grid the Painter puts text,
+  lines, boxes, rings and `dots` on whole dots, each letter pixel covering whole dots. `p.width()` gives the width
+  as drawn, so `fit` and `wrap` stay right.
 - `ghost`: the colour of unlit segments (`p.ghost_polygon()`).
 
 ## Only what the real display could do

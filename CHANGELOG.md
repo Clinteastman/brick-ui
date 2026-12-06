@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- **Dot-matrix reads as dots on the Brick**: one dot every 5 px (204 x 153, was 4 px and 256 x 192), each a hard
+  4 px square with a 1 px dark gap (half-lit corners), and no glow. On the Brick's 400 ppi screen the old soft,
+  glowing 4 px dots ran together into flat blue. Chosen from mock-ups at 4, 5 and 6 px; `DotMatrix(pitch=4|5|6)`
+  still takes the others. The few px past the last whole dot (right and bottom) are gap.
+- **Everything on whole dots**: on a dot grid the Painter draws lines, `lines`, box edges, outlined polygons and
+  rings as whole dots (Bresenham and midpoint circles on the grid, at least one dot thick), boxes from dot edge to
+  dot edge, and `dots.dot` as the display's own dot. The look takes one pixel from the middle of each dot (no
+  averaging), so nothing is half lit.
+- **Letters on the grid**: sizes 2 and 3 use the 3 x 5 alphabet (20 px a letter, 25 px tall at 5 px); sizes 4 and
+  up the 5 x 7 one with each pixel `max(1, round(size / grid))` dots square (`pixelfont.dots_a_pixel`). Text is
+  bigger than in plain, so long lines are cut sooner. Button hints keep whole-dot gaps.
+- **Cheaper**: the finish no longer halves the frame, smooths it or adds a glow. On a PC the dot-matrix finish of
+  a whole frame went from 1.0 to 0.6 ms (median); Brick numbers to follow.
+- Partial frames work with a screen that is not whole dots: `Look.partial_ok(w, h)`.
+- GPU: the dot-matrix finish takes the dots by nearest pixels, as the CPU does.
+
 ## 0.4.4 (December 2026)
 
 - **`changed="auto"` gives up sooner on moving frames**: once the band checksums show that more than half the frame
