@@ -17,7 +17,7 @@ A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, aarch64
 - a `Pacer` that draws only when something changed,
 - line pictures, big numbers, dials, shapes and pictures made of dots.
 
-brick-ui draws at 1024 x 768 only (in 0.2.0). Apps run on a desktop too, for development.
+brick-ui lays out at 1024 x 768 only (in 0.3.0); `Screen` scales the frame to fit other screens. Apps run on a desktop too, for development.
 
 ## The shape of every app
 
@@ -63,6 +63,9 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Draw through the Painter:** `p.text`, `p.rect`, `p.line`, `p.lines`, `p.circle`, `p.polygon`, `p.fill`,
   `p.rule`, `p.box`. Every colour then goes through the look.
 - **End every frame with `p.finish()`**, then `pygame.display.flip()`. Not `look.finish()`.
+- **Or open the screen with `Screen.open()` and end every frame with `screen.show(p)`** instead (no `p.finish()`, no
+  `flip()`). It does the look on the GPU when there is one, about 2 to 3 times faster for VFD and dot-matrix on the
+  Brick, and falls back to the CPU by itself. Draw on `screen.surface`.
 - **Draw with the house palette** from `brick_ui.style`: `INK` text, `DIM` second lines and help, `AMBER` the one
   accent (chosen item, titles, values that are on, warnings), `LINE` rules, `BG` black.
 - **Use the parts** (`parts.list_rows`, `parts.settings`, `parts.menu`, `parts.question`, `parts.toast`,
@@ -93,7 +96,7 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **Don't put text in picture colours** (`BLUE`, `GREEN`, `RED`). They are for line pictures, chips and stripes.
 - **Don't do pixel-by-pixel work per frame**, and don't redo big dot pictures every frame.
 - **Don't save your app's own settings in the shared settings file.** Use your own file.
-- **Don't use another screen size.** brick-ui 0.2.0 lays out for 1024 x 768 (`style.W`, `style.H`).
+- **Don't use another screen size.** brick-ui 0.3.0 lays out for 1024 x 768 (`style.W`, `style.H`).
 
 ## The API you need most
 

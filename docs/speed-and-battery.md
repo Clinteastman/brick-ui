@@ -21,22 +21,34 @@ time. These rules keep apps quick and the battery full.
 8. **Tell the look when the screen changes.** `pacer.wake()` does it (it calls `look.changed()`). The VFD glow is
    worked out every third frame and kept between; `changed()` makes it redo the glow on the next frame.
 
+## The GPU path
+
+`Screen.open()` (see [api.md](api.md#brick_uiscreen)) sends each frame to the GPU once and does the look's mesh,
+glow and dots there with SDL's renderer. It falls back to the CPU path by itself when SDL has no accelerated
+renderer. `BRICK_UI_RENDER=software` (or `gpu`) forces one. Pass `changed=[rects]` to `screen.show()` when you know
+what changed: only those parts are sent (a strip of 100 rows costs 0.8 ms on the Brick, the whole frame 2.9 ms).
+
 ## Measured
 
-These numbers are for brick-ui 0.2.0 on the Brick, measured with `tools/bench.py --headless` while another app
-had the screen (load about 3). They will change as the drawing gets faster.
+brick-ui 0.3.0 on the Brick, full screen, run as a Port (EmulationStation not drawing), with
+`tools/bench.py --frames 60`. Median milliseconds a frame (draw, look and show), at DIMMER 4:
 
-| Look | Draw the frame | The look's finish | About |
-|---|---|---|---|
-| plain | 12.5 ms | none | 80 frames a second |
-| VFD | 12.8 ms | 24 ms | 27 frames a second |
+| Look | Path | List (still) | Playing | Home (moving picture) |
+|---|---|---|---|---|
+| plain | software | 16.4 (61 fps) | 16.0 (62 fps) | 20.6 (49 fps) |
+| plain | GPU | 16.5 (61 fps) | 17.8 (56 fps) | 20.8 (48 fps) |
+| VFD | software | 31.1 (32 fps) | 33.4 (30 fps) | 39.0 (26 fps) |
+| VFD | GPU | 17.4 (57 fps) | 21.4 (47 fps) | 25.5 (39 fps) |
+| dot-matrix | software | 46.4 (22 fps) | 48.7 (21 fps) | 53.4 (19 fps) |
+| dot-matrix | GPU | 17.0 (59 fps) | 21.1 (47 fps) | 24.8 (40 fps) |
 
-- The screen measured is the home screen with its moving picture.
-- The VFD's finish was 48 ms before its glow was made cheaper.
-- Making the VFD mesh at start takes 0.4 s.
-- Not yet measured full screen with the display flip.
+- The screen itself does 60 frames a second, on both paths, when nothing else is drawing.
+- On the GPU path the looks cost about the same as plain. What is left is drawing the frame on the CPU (8 to 13 ms)
+  and sending it. DIMMER makes little difference.
+- Run over SSH while EmulationStation is still drawing, every path is held to about 40 frames a second.
+- Full tables: `bench/brick-port-gpu.md` and `bench/brick-port-software.md`.
 
-So a moving screen in the VFD look is held at 24 to 30 frames a second, and a still one costs nothing.
+So on the Brick use the GPU path, and keep the Pacer: a still screen still costs nothing.
 
 ## Measure it yourself
 

@@ -91,28 +91,38 @@ def p95(values) -> float:
     return v[min(len(v) - 1, math.ceil(0.95 * len(v)) - 1)]
 
 
-def time_frames(screen: pygame.Surface, name: str, dimmer: int, draw, frames: int, flip: bool) -> dict:
+def time_frames(screen, name: str, dimmer: int, draw, frames: int, flip: bool) -> dict:
+    """screen: a Surface (software or headless) or a brick_ui.screen.Screen (either path, shown for real).
+    Whole: wall time a frame (with vsync on the GPU path, at least the refresh). cpu: this process's CPU time a
+    frame, the part that costs battery."""
+    shown = None if isinstance(screen, pygame.Surface) else screen
+    surface = screen if shown is None else shown.surface
     look = looks.make(name, dimmer)
-    p = Painter(screen, look)
+    p = Painter(surface, look)
     t0 = time.perf_counter()
-    look.prepare(screen.get_size())
+    look.prepare(surface.get_size())
     made = time.perf_counter() - t0
-    whole, finish = [], []
+    whole, finish, cpu = [], [], []
     for n in range(frames + 3):
-        t0 = time.perf_counter()
+        t0, c0 = time.perf_counter(), time.process_time()
         draw(p, n)
         t1 = time.perf_counter()
-        p.finish()
+        if shown is not None:
+            shown.show(p)
+        else:
+            p.finish()
+            if flip:
+                pygame.display.flip()
         t2 = time.perf_counter()
-        if flip:
-            pygame.display.flip()
-        t3 = time.perf_counter()
         if n >= 3:  # the first frames make caches
-            whole.append((t3 - t0) * 1000)
+            whole.append((t2 - t0) * 1000)
             finish.append((t2 - t1) * 1000)
+            cpu.append((time.process_time() - c0) * 1000)
+        if shown is not None or flip:
+            pygame.event.pump()
     med = statistics.median(whole)
     return {"median": med, "p95": p95(whole), "finish": statistics.median(finish), "finish_p95": p95(finish),
-            "fps": 1000 / med, "made": made * 1000}
+            "fps": 1000 / med, "made": made * 1000, "cpu": statistics.mean(cpu)}
 
 
 # ---------------------------------------------------------------------- power ---
@@ -161,7 +171,8 @@ def cpu_mhz() -> float | None:
 def run_way(screen, look_name: str, way: str, seconds: float, flip: bool) -> dict:
     """Run one way (idle, scrolling, animating) for seconds with the Pacer, sampling twice a second."""
     look = looks.make(look_name)
-    p = Painter(screen, look)
+    shown = None if isinstance(screen, pygame.Surface) else screen
+    p = Painter(screen if shown is None else shown.surface, look)
     pacer = Pacer(look)
     moving = way == "animating"
     sel, next_press = 0, 0.0
@@ -178,9 +189,12 @@ def run_way(screen, look_name: str, way: str, seconds: float, flip: bool) -> dic
                 screen_home(p, pacer.drawn)
             else:
                 screen_list(p, pacer.drawn, sel)
-            p.finish()
-            if flip:
-                pygame.display.flip()
+            if shown is not None:
+                shown.show(p)
+            else:
+                p.finish()
+                if flip:
+                    pygame.display.flip()
         if now - last >= 0.5:
             last = now
             samples.append((battery()["mw"], cpu_mhz()))
@@ -215,9 +229,16 @@ def main(argv=None) -> int:
     ap.add_argument("--power", action="store_true")
     ap.add_argument("--seconds", type=float, default=20)
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--render", choices=("software", "gpu"), help="show through brick_ui.screen.Screen this way")
     opts = ap.parse_args(argv)
     pygame.font.init()
-    if opts.headless:
+    if opts.render:
+        from brick_ui.screen import Screen
+
+        screen = Screen.open(mode=opts.render)
+        driver = "%s via Screen (%s)" % (pygame.display.get_driver(), screen.mode)
+        flip = True
+    elif opts.headless:
         screen = pygame.Surface((W, H))
         driver = "none (headless)"
     else:
@@ -226,7 +247,8 @@ def main(argv=None) -> int:
         screen = pygame.display.set_mode((W, H), flags)
         pygame.mouse.set_visible(False)
         driver = pygame.display.get_driver()
-    flip = not opts.headless
+    if not opts.render:
+        flip = not opts.headless
     head = "%s, display %s, SDL %s, pygame %s, %s" % (socket.gethostname(), driver, pygame.get_sdl_version(),
                                                        pygame.version.ver, time.strftime("%Y-%m-%d %H:%M"))
     lines = ["# brick-ui bench: %s" % ("power" if opts.power else "frame times"), "", head, ""]
@@ -244,19 +266,19 @@ def main(argv=None) -> int:
                 lines.append(row)
                 print(row, flush=True)
     else:
-        lines += ["Milliseconds per frame (draw + finish + flip), median and p95; finish is the look's own part.",
-                  "", "| Look | Dimmer | Screen | Median | p95 | Finish | Finish p95 | fps (median) |",
-                  "|---|---|---|---|---|---|---|---|"]
+        lines += ["Milliseconds per frame (draw + finish + show), median and p95; finish is everything after drawing",
+                  "(the look and the flip or present). CPU is this process's CPU time a frame (mean).",
+                  "", "| Look | Dimmer | Screen | Median | p95 | Finish | Finish p95 | CPU | fps (median) |",
+                  "|---|---|---|---|---|---|---|---|---|"]
         for name in looks.READY:
             for step in sorted(looks.DIMMER_STEPS, reverse=True):
                 for screen_name, draw in SCREENS.items():
                     r = time_frames(screen, name, step, draw, opts.frames, flip)
-                    row = "| %s | %d | %s | %.1f | %.1f | %.1f | %.1f | %.0f |" % (
-                        name, step, screen_name, r["median"], r["p95"], r["finish"], r["finish_p95"], r["fps"])
+                    row = "| %s | %d | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %.0f |" % (
+                        name, step, screen_name, r["median"], r["p95"], r["finish"], r["finish_p95"], r["cpu"],
+                        r["fps"])
                     lines.append(row)
                     print(row, flush=True)
-                    if flip:
-                        pygame.event.pump()
     if opts.save:
         print("saved", save("power" if opts.power else "frames", lines))
     pygame.quit()

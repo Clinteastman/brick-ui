@@ -1,0 +1,11 @@
+KNULLI, display none (headless), SDL (2, 32, 8), pygame 2.5.2, 2026-12-06 11:06
+Battery: Discharging, 0.0%.
+| plain | idle | - | 29 | 1597 | 0.1 |
+| plain | scrolling | - | 30 | 1569 | 9.1 |
+| plain | animating | - | 39 | 1601 | 30.0 |
+| vfd | idle | - | 30 | 1608 | 0.1 |
+| vfd | scrolling | - | 39 | 1599 | 8.8 |
+| vfd | animating | - | 53 | 1608 | 25.9 |
+| dotmatrix | idle | - | 29 | 1608 | 0.1 |
+| dotmatrix | scrolling | - | 38 | 1598 | 8.9 |
+| dotmatrix | animating | - | 53 | 1608 | 21.4 |

@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.2.0, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.3.0, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, Painter, draw_keyboard, dots, fonts, 
                       pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.2.0"`.
+`brick_ui.__version__` is `"0.3.0"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -62,7 +62,19 @@ Pictures:
   the `pygame.Rect` it takes. `p.picture(cover, pygame.Rect(744, 276, 240, 240))`
 - `keep(rect)`: keep this part of the frame, already drawn, out of the look's finish.
 - `finish()`: ends the frame: the look laid over it, then kept parts and colour pictures on top. Call once per
-  frame, before `pygame.display.flip()`.
+  frame, before `pygame.display.flip()`. With a `Screen`, call `screen.show(p)` instead (it does this, or the GPU
+  version of it).
+
+A picture turned in 3D, on top of the look like colour pictures (see `brick_ui.ontop`):
+
+- `warp(picture, rows, brightness=1.0)`: a pygame surface drawn as a flat card turned about a level line. `rows` is
+  a list of `(src_y0, src_y1, dst_x0, dst_x1, dst_y0, dst_y1)`, one horizontal strip each; floats are fine. Make
+  each strip's `dst_y1` the next one's `dst_y0` so no gaps show. `brightness` 0..1 dims the card; the DIMMER also
+  applies. Pass the same surface each frame. `p.warp(card, rows, 0.9)`
+- `quad(points, colour)`: a flat convex 4-point shape in one colour (a card's thickness edge).
+  `p.quad([(100, 600), (924, 600), (930, 610), (94, 610)], (60, 60, 60))`
+- `shadow(points, softness=24, darkness=0.5)`: a soft dark patch over the box round the points, over what is
+  already drawn. Queue it before the `warp` so it sits under the card.
 
 The frame every screen shares:
 
@@ -85,6 +97,58 @@ The frame every screen shares:
   next frame. `p.picture()` uses it.
 - `forget_picture(img=None)`: drop a kept picture (one redrawn in place), or all of them.
 - `BUTTON_NAMES`: how `footer()` writes each button.
+
+## brick_ui.screen
+
+### `Screen`
+
+The display an app draws to. `Screen.open()` picks the GPU path (SDL's renderer: GLES2 on the Brick) or the
+software path, and `show(p)` finishes and shows each frame.
+
+```python
+screen = Screen.open()                      # BRICK_UI_RENDER=gpu or software forces a path
+p = Painter(screen.surface, look)
+...draw...
+screen.show(p)                              # instead of p.finish() and pygame.display.flip()
+```
+
+- `Screen.open(size=(W, H), mode=None, fullscreen=None, title="brick-ui")`: `mode` is `auto` (default: the GPU if
+  SDL gives an accelerated renderer, else software), `gpu` or `software`. `fullscreen` defaults to on for a device
+  with no window system. On a screen of another size the frame is scaled to fit with black bars.
+- `surface`: the surface to draw on (always the app's size). `mode`: `gpu` or `software`.
+- `show(p, changed=None)`: finish and show the frame. `changed`: a list of rects that changed, if known; on the
+  GPU path only those are sent (a 100-row strip costs 0.8 ms on the Brick, the whole frame 2.9 ms).
+- `compose(p, changed=None)`: `show()` without the present, for tests.
+- `texture_of(surf)`: the kept GPU texture of a surface drawn on top. `forget(surf=None)`: drop it after its
+  pixels changed in place.
+- `grab()`: what is on the screen, as a surface (slow on the GPU path; for tests and screenshots).
+- `close()`: free the GPU things and the window.
+- `MODES`: `("auto", "gpu", "software")`.
+
+## brick_ui.gpu
+
+The looks' finish done on the GPU (`Screen` uses it; apps do not call it).
+
+- `texture(renderer, size, target=False, smooth=True, streaming=False, depth=0)`: a texture, linear or nearest.
+  `depth=32` matches a pygame `SRCALPHA` surface, so updating it is a plain copy.
+- `from_surface(renderer, surf, smooth=True)`: a texture of a surface.
+- `Finish(renderer, look, size)`: plain (the frame as it is). `draw(frame)` draws it; `stale(look, size)` says it
+  must be made again. `VfdFinish` and `DotFinish` do the VFD and dot-matrix.
+- `finish_for(renderer, look, size)`: the right one for a look. `FINISHES` maps look names to them.
+- `on_gpu(look)`: whether the look is finished on the GPU (plain, vfd and dotmatrix themselves). A look an app made
+  is finished on the CPU by its own `finish()`, then shown, so it looks the same on both paths.
+- `NONE`, `BLEND`, `ADD`, `MOD`: SDL blend modes.
+
+## brick_ui.ontop
+
+What the Painter draws on top of the look (`p.over`). Each has `soft(surface)` (the CPU path) and `gpu(screen)`.
+
+- `Picture(surf, at)`, `Warp(surf, rows, brightness=1.0)`, `Quad(points, colour)`,
+  `Shadow(points, softness=24, darkness=0.5)`: made by `p.picture`, `p.warp`, `p.quad` and `p.shadow`.
+- `dimmed(surf, brightness)`: a darker copy, kept (32 steps).
+- `strip_rects(row)`: a warp row as whole pixels.
+- `spans(points)`: `(y, x0, x1)` for each row a convex shape covers.
+- `blob(darkness, soft)`: the small grey patch a shadow is stretched from.
 
 ## brick_ui.looks
 

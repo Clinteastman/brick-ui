@@ -1,0 +1,3 @@
+gpu vsync=True: 60.3 fps
+gpu vsync=False: 60.1 fps
+software flip: 60.2 fps
