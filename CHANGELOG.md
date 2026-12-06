@@ -5,6 +5,12 @@
 - Dot-matrix item cards: name, maker, chips, what it does, count and link are each a dot clear of the next. The
   card used plain steps (14 and 21 px letters), and the dot letters (35 and 25 px) ran into each other (FM-1's
   Discover screen).
+- The shared settings help lines fit in dot-matrix (they ran off the right edge at 5 px dots): shorter LOOK and
+  "This app only" help, and `parts.settings` fits any help line to the width. A test checks no text on any gallery
+  screen goes past the screen's edge, in every look (the readouts screen's size 8 line did too).
+- Filled chips on a dot grid draw their word with its dots fully off, as the inverse bar does (they were unlit
+  dots on a lit chip, and looked muddy on a chosen item row). `Painter.text(..., shown=)` draws a colour past the
+  look.
 - The now-playing screen is gone from the gallery, the docs and `llms.txt`, with `examples/playing_screen.py`
   and its cookbook recipe: no app used it. `tools/bench.py` still draws it as the `playing` load, so old numbers
   still compare.

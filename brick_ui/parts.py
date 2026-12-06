@@ -162,7 +162,7 @@ def settings(p: Painter, rows, cursor: int, top: int = TOP) -> None:
         p.text(LEFT + 44, y, name, p.big, AMBER if on else INK)
         p.text(RIGHT, y, value, p.big, DIM if value in OFF_WORDS else AMBER, right=True)
         if helps or on:
-            p.text(LEFT + 44, help_y, what, p.small, DIM)
+            p.text(LEFT + 44, help_y, p.fit(what, RIGHT - LEFT - 44, p.small), p.small, DIM)
 
 
 # --------------------------------------------------------------------------- boxes over the screen ---
@@ -239,7 +239,7 @@ def draw_chips(p: Painter, x: int, y: int, right: int, chips) -> int:
         if dot > 1:  # on a dot grid the letters are taller than a chip: a bar a dot round them, or the word alone
             if chip.filled:
                 p.rect(chip.colour, (x, y, w, p.letters(p.small).get_height() + 2 * dot))
-                p.text(x + CHIP_PAD, y + dot, chip.word, p.small, BG)
+                p.text(x + CHIP_PAD, y + dot, chip.word, p.small, BG, shown=p.look.marked(p.c(BG), True))  # off
             else:  # no room for an edge a dot clear of the letters
                 p.text(x + CHIP_PAD, y + dot, chip.word, p.small, chip.colour)
         elif chip.filled:

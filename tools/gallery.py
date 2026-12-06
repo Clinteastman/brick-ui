@@ -199,7 +199,7 @@ def scene_readouts(p: Painter) -> None:
         y += height + 12
     y += 6
     for size in (2, 3, 4, 5, 8):
-        p.text(LEFT, y, "Size %d 1:30 2:31 Song" % size, size, INK)
+        p.text(LEFT, y, "Size %d 1:30 Song" % size, size, INK)
         y += p.letters(size).get_height() + 8
     p.footer([("a", "Open"), ("b", "Back")])
 
