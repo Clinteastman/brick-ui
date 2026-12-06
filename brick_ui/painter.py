@@ -50,6 +50,7 @@ class Painter:
         self._tops = None
         self._tops_seen = None
         self._sums = None
+        self._left_as_drawn = False  # the last frame was skipped by "auto": s holds the frame as drawn, unfinished
         self._live = []  # (picture, where) of each live picture on top in the last "auto" frame
         self._show_next = False
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
@@ -297,6 +298,9 @@ class Painter:
             if changed != "auto":
                 raise ValueError("changed is None, a list of rects or \"auto\", not %r" % changed)
             return self._finish_auto()
+        if self._left_as_drawn and changed is not None:
+            changed = None  # the last frame was skipped by "auto", so s is the frame as drawn, all of it: finish it
+        self._left_as_drawn = False
         self.forget_auto()
         self._finish(changed)
         return True
@@ -304,6 +308,7 @@ class Painter:
     def _finish_auto(self) -> bool:
         s, look = self.s, self.look
         rects = self.auto()
+        self._left_as_drawn = rects is False
         if rects is False:
             self.over.clear()
             self.kept.clear()

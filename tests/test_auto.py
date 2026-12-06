@@ -295,3 +295,21 @@ def test_gpu_show_without_auto_forgets_the_auto_frame(gpu_screen):
     gpu_screen.show(p)  # an ordinary frame
     screen(p, 0)
     assert gpu_screen.show(p, "auto") is True  # frame 0 again: shown, not taken as unchanged
+
+
+@pytest.mark.parametrize("name", ("vfd", "dotmatrix"))
+def test_a_partial_frame_after_a_skipped_auto_frame_is_finished(name):
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make(name))
+    screen(p, 3)
+    p.finish("auto")
+    screen(p, 3)
+    assert p.finish("auto") is False  # s is left as drawn
+    p.rect((90, 170, 255), (600, 200, 64, 64))
+    p.finish([pygame.Rect(600, 200, 64, 64)])
+
+    def draw(q, f, _pic=None):
+        screen(q, f)
+        q.rect((90, 170, 255), (600, 200, 64, 64))
+
+    assert diff(s, whole(p.look, 3, draw=draw))[1] == 0
