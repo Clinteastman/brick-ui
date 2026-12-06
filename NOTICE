@@ -1,0 +1,9 @@
+brick-ui is MIT licensed (see LICENSE). All code and the 5 x 7 pixel letters in
+brick_ui/pixelfont.py were written for this project.
+
+Not included, used if present:
+- pygame (LGPL 2.1), installed separately.
+- DejaVu Sans fonts (Bitstream Vera / DejaVu licence), looked up on the system by
+  brick_ui/fonts.py for characters the pixel letters do not have. No font files
+  are shipped in this repository.
+- Pillow (MIT-CMU), only if an app passes PIL pictures.
