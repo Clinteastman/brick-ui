@@ -53,7 +53,7 @@ def run(name, dimmer, colour, frames=5, between=None):
     rng = random.Random(7)
     s = pygame.Surface((W, H))
     look = looks.make(name, dimmer, colour)
-    p = Painter(s, look)
+    p = Painter(s, look, partial=True)
     base(p)
     raw = s.copy()  # the frame as drawn, never finished
     p.finish()
@@ -94,7 +94,7 @@ def test_colour_and_dimmer_changes_fall_back_to_whole(name):
 @pytest.mark.parametrize("name", ["vfd", "dotmatrix"])
 def test_first_frame_with_changed_is_whole(name):
     s = pygame.Surface((W, H))
-    p = Painter(s, looks.make(name))
+    p = Painter(s, looks.make(name), partial=True)
     base(p)
     raw = s.copy()
     p.finish([pygame.Rect(0, 0, 10, 10)])  # nothing kept yet: the whole frame, as drawn
@@ -105,7 +105,7 @@ def test_first_frame_with_changed_is_whole(name):
 @pytest.mark.parametrize("old,new", [("vfd", "dotmatrix"), ("dotmatrix", "plain"), ("plain", "vfd")])
 def test_a_new_look_between_partial_frames_starts_whole(old, new):
     s = pygame.Surface((W, H))
-    p = Painter(s, looks.make(old))
+    p = Painter(s, looks.make(old), partial=True)
     base(p)
     raw = s.copy()
     p.finish()
@@ -124,7 +124,7 @@ def test_pictures_on_top_are_added_each_frame():
     pic = pygame.Surface((60, 60))
     pic.fill((200, 40, 40))
     s = pygame.Surface((W, H))
-    p = Painter(s, looks.make("vfd"))
+    p = Painter(s, looks.make("vfd"), partial=True)
     base(p)
     raw = s.copy()
     box = pygame.Rect(300, 300, 60, 60)
@@ -148,7 +148,7 @@ def test_pictures_on_top_are_added_each_frame():
 
 def test_kept_parts_outside_the_changed_rects_stay_as_drawn():
     s = pygame.Surface((W, H))
-    p = Painter(s, looks.make("dotmatrix"))
+    p = Painter(s, looks.make("dotmatrix"), partial=True)
     base(p)
     keep = pygame.Rect(600, 200, 100, 50)
     drawn = s.subsurface(keep).copy()
@@ -168,7 +168,7 @@ def test_a_look_of_the_apps_own_gets_the_whole_frame():
 
     s = pygame.Surface((64, 48))
     s.fill((255, 255, 255))
-    p = Painter(s, Bars())
+    p = Painter(s, Bars(), partial=True)
     p.finish([pygame.Rect(0, 10, 4, 4)])
     assert s.get_at((5, 0))[:3] == (0, 0, 0)
 
@@ -183,7 +183,7 @@ def test_an_apps_own_look_is_not_laid_over_finished_pixels_again():
 
     s = pygame.Surface((64, 48))
     s.fill((200, 200, 200))
-    p = Painter(s, Lines())
+    p = Painter(s, Lines(), partial=True)
     p.finish()
     once = s.copy()
     p.finish([])
@@ -202,7 +202,7 @@ def test_leaving_an_apps_own_look_starts_from_the_frame_as_drawn():
 
     s = pygame.Surface((64, 48))
     s.fill((255, 255, 255))
-    p = Painter(s, Lines())
+    p = Painter(s, Lines(), partial=True)
     p.finish()
     p.look = looks.Look()
     p.finish([])
@@ -211,7 +211,7 @@ def test_leaving_an_apps_own_look_starts_from_the_frame_as_drawn():
 
 def test_vfd_make_glow_is_the_glow_the_finish_adds():
     s = pygame.Surface((W, H))
-    p = Painter(s, looks.make("vfd"))
+    p = Painter(s, looks.make("vfd"), partial=True)
     base(p)
     look = p.look
     meshed = s.copy()
@@ -231,12 +231,25 @@ def test_software_screen_passes_changed(monkeypatch):
     monkeypatch.setenv("BRICK_UI_RENDER", "software")
     screen = Screen.open(fullscreen=False)
     look = looks.make("vfd")
-    p = Painter(screen.surface, look)
+    p = Painter(screen.surface, look, partial=True)
     base(p)
     screen.show(p)
     p.rect((255, 255, 255), (10, 10, 20, 20))
     screen.show(p, changed=[(10, 10, 20, 20)])
     assert look._partial and look._layers_ok
+
+
+@pytest.mark.parametrize("name", ["vfd", "dotmatrix"])
+def test_whole_frames_keep_nothing_until_partial_frames_are_used(name):
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make(name))
+    base(p)
+    p.finish()
+    assert p.look.raw() is None  # an app of whole frames pays no copy
+    q = Painter(s, looks.make(name), partial=True)
+    base(q)
+    q.finish()
+    assert q.look.raw() is not None
 
 
 def test_grown_parts_match_the_whole():

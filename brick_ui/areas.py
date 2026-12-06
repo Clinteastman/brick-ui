@@ -19,9 +19,10 @@ def clipped(rects, bounds: pygame.Rect) -> list[pygame.Rect]:
     return out
 
 
-def merge(rects) -> list[pygame.Rect]:
+def merge(rects, tight: bool = False) -> list[pygame.Rect]:
     """Rects that overlap or touch joined into the box round them, until none do. Fewer, bigger rects: one blit or
-    one texture upload each instead of many."""
+    one texture upload each instead of many. tight: only join two when the box round them is no bigger than the
+    two together, so no work is spent on the space between them."""
     out = [pygame.Rect(r) for r in rects if r[2] > 0 and r[3] > 0]
     joined = True
     while joined:
@@ -30,7 +31,8 @@ def merge(rects) -> list[pygame.Rect]:
             a = out[i]
             for j in range(i + 1, len(out)):
                 # touching counts as overlapping, so neighbours become one
-                if a.inflate(2, 2).colliderect(out[j]):
+                b = out[j]
+                if a.inflate(2, 2).colliderect(b) and (not tight or _area(a.union(b)) <= _area(a) + _area(b)):
                     out[i] = a.union(out[j])
                     del out[j]
                     joined = True
@@ -38,6 +40,10 @@ def merge(rects) -> list[pygame.Rect]:
             if joined:
                 break
     return out
+
+
+def _area(r: pygame.Rect) -> int:
+    return r.w * r.h
 
 
 def minus(r: pygame.Rect, others) -> list[pygame.Rect]:

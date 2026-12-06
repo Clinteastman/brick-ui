@@ -8,6 +8,8 @@
   to date under each rect and rebuild the finished pixels in the rect grown by the glow's reach. The result is the
   same as finishing the whole frame, pixel for pixel. The first frame, and the first after a new look, COLOUR or
   DIMMER, is finished whole from the kept frame. Things on top are added every frame they show, as on the GPU path.
+  `Painter(surface, look, partial=True)` says the app will pass `changed=`; only then do whole frames keep a copy
+  of the frame (3.6 ms on the Brick), so apps that draw whole frames pay nothing.
 - **GPU: pictures changed in place**: `screen.changed(surf, rects=None)` sends a kept picture's new pixels into
   its own texture (only the rects, merged, if given) instead of `forget()` and a new texture each frame.
 - **`brick_ui.areas`**: rect helpers (merge, minus, aligned, grown, and `up`, a smooth grow that can be done one

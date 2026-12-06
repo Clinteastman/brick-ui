@@ -19,11 +19,13 @@ Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#bric
 
 ## brick_ui.painter
 
-### `Painter(surface, look=None)`
+### `Painter(surface, look=None, partial=False)`
 
 Draws on `surface` (the screen, or any surface) through `look` (plain if None). Attributes: `s` (the surface),
 `look` (set it when the look changes), `small`, `body`, `big` (the pixel letters at 2, 3 and 4), `over` and `kept`
-(what `finish()` puts on top).
+(what `finish()` puts on top). `partial=True` (or the attribute `partial`): the app will pass `changed=`, so whole
+frames keep the frame as drawn too (one copy, 3.6 ms on the Brick); without it nothing is kept and a whole frame
+costs what it did. The first `finish(changed)` sets it, but that frame must then have been drawn whole.
 
 ```python
 p = Painter(screen, settings.Settings("my-app").look())

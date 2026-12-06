@@ -266,17 +266,22 @@ class Look:
         from .. import areas
 
         if changed is None:
-            # the frame as drawn is kept every frame (one copy), so partial frames can start at any time
-            if self._raw is None or self._raw.get_size() != s.get_size():
-                self._raw = s.copy()
+            if not self._partial:
+                self._raw = None  # no partial frames: nothing kept, a whole frame costs what it did
+            elif self._raw is None or self._raw.get_size() != s.get_size():
+                self._raw = s.copy()  # one copy a frame (3.6 ms on the Brick), only once partial frames are in use
             else:
                 self._raw.blit(s, (0, 0))
             return None
         self._partial = True
-        rects = areas.clipped(changed, s.get_rect())
+        bounds = s.get_rect()
+        rects = areas.clipped(changed, bounds)
         if self._raw is None or self._raw.get_size() != s.get_size():
-            self._raw = s.copy()  # the very first frame: all of it is as drawn
+            self._raw = s.copy()  # the first frame: all of it must be as drawn
             self._layers_ok = False
+            return None
+        if any(r == bounds for r in rects):  # all of it drawn again
+            self._raw.blit(s, (0, 0))
             return None
         for r in rects:
             self._raw.blit(s, r, r)

@@ -34,7 +34,8 @@ which: `screen.show(p, changed=[rects])`, or `p.finish(changed=[rects])` without
   call `screen.changed(surf)` (or `screen.changed(surf, rects)`): its own texture gets the new pixels. Do not
   `forget()` it each frame: that makes a new texture and sends it all, about 1 ms on the Brick.
 
-The rules: every pixel of each changed rect was drawn since the last frame, and nothing outside them. Things on
+Make the Painter with `Painter(surface, look, partial=True)` when the app will pass `changed=`. The rules: every
+pixel of each changed rect was drawn since the last frame, and nothing outside them. Things on
 top (`p.picture`, `warp`, `quad`, `shadow`, `keep`) are added again every frame they show (the GPU path draws them
 fresh each frame anyway). The first frame, and the first after a new look, COLOUR or DIMMER, is finished whole by
 itself from the frame as last drawn; you need not draw it all again. `tools/bench.py` has a `tape` screen that

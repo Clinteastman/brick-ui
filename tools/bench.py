@@ -137,6 +137,13 @@ def screen_tape_colour(p: Painter, n: int):
     return screen_tape(p, n, colour=True)
 
 
+PARTIAL = (screen_tape, screen_tape_colour)  # screens that pass changed=: their Painter is made with partial=True
+
+
+def draw_partial(screen_name: str) -> bool:
+    return SCREENS[screen_name] in PARTIAL
+
+
 SCREENS = {"list": screen_list, "home": screen_home, "playing": screen_playing, "tape": screen_tape,
            "tape-colour": screen_tape_colour}
 
@@ -153,7 +160,7 @@ def time_frames(screen, name: str, dimmer: int, draw, frames: int, flip: bool) -
     shown = None if isinstance(screen, pygame.Surface) else screen
     surface = screen if shown is None else shown.surface
     look = looks.make(name, dimmer)
-    p = Painter(surface, look)
+    p = Painter(surface, look, partial=draw in PARTIAL)
     t0 = time.perf_counter()
     look.prepare(surface.get_size())
     made = time.perf_counter() - t0
@@ -292,7 +299,7 @@ def run_capped(screen, look_name: str, screen_name: str, seconds: float, fps: fl
     shown = None if isinstance(screen, pygame.Surface) else screen
     global SHOWN
     SHOWN = shown
-    p = Painter(screen if shown is None else shown.surface, look)
+    p = Painter(screen if shown is None else shown.surface, look, partial=draw_partial(screen_name))
     pacer = make_pacer(look, fps, shown)
     moving = screen_name != "list"
     draw = SCREENS[screen_name]

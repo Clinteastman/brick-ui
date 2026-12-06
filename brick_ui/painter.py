@@ -27,7 +27,7 @@ BUTTON_NAMES = {"l1": "L1", "r1": "R1", "l2": "L2", "r2": "R2", "start": "START"
 
 
 class Painter:
-    def __init__(self, surface: pygame.Surface, look: _looks.Look | None = None):
+    def __init__(self, surface: pygame.Surface, look: _looks.Look | None = None, partial: bool = False):
         self.s = surface
         self.look = look or _looks.Look()
         self._text: dict = {}
@@ -36,6 +36,10 @@ class Painter:
         self._under: list = []  # (what was under, where) for each thing put on top in the last frame
         self._finished_by = None  # the look the last frame was finished with
         self._raw = None  # the frame as drawn, for a look of the app's own on partial frames
+        # partial frames in use: whole frames then keep the frame as drawn too (one copy, 3.6 ms on the Brick), so
+        # a partial frame can follow. Pass partial=True if the app will pass changed=; the first finish(changed)
+        # sets it too, but that first partial frame must have been drawn whole.
+        self.partial = partial
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
 
     def font(self, size: int) -> Letters:
@@ -222,6 +226,8 @@ class Painter:
         frame's are taken off first. None (the default): the whole frame was drawn."""
         s = self.s
         rects = None if changed is None else areas.clipped(changed, s.get_rect())
+        if changed is not None:
+            self.partial = True
         if rects is not None:
             for under, at in reversed(self._under):  # take last frame's things on top off again
                 for piece in areas.minus(at, rects):
@@ -244,7 +250,7 @@ class Painter:
             if raw is not None:  # a kept part may be outside the rects, where s is already finished
                 kept = [(raw.subsurface(r).copy(), r) for _surf, r in kept]
         elif _takes_changed(look):
-            look.finish(s)
+            look.finish(s, [s.get_rect()] if self.partial else None)
         else:
             # a look of the app's own that only takes the whole frame: keep the frame as drawn, so a partial
             # frame is put back to as drawn (outside the rects it was finished) before the look goes over it
@@ -255,6 +261,8 @@ class Painter:
                 s.blit(raw, (0, 0))
                 if self.kept:
                     kept = [(raw.subsurface(r).copy(), r) for _surf, r in kept]
+            elif not self.partial:
+                self._raw = None
             elif raw is None or raw.get_size() != s.get_size():
                 self._raw = s.copy()
             else:

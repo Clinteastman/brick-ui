@@ -287,7 +287,7 @@ class Vfd(Look):
             self._lit.blit(s, r, r)
             self._lit.blit(self.mesh, r, r, special_flags=pygame.BLEND_MULT)
             cells.append(areas.aligned(r, FAR_SHRINK, bounds))
-        cells = areas.merge(cells)
+        cells = areas.merge(cells, tight=True)
         v2 = round(255 * FAR_GLOW)
         for a in cells:
             half = pygame.transform.scale(self._lit.subsurface(a), (a.w // 2, a.h // 2))
@@ -298,13 +298,13 @@ class Vfd(Look):
             blend_fill(self._far, (v2, v2, v2), pygame.BLEND_MULT, far)
         n = FAR_SHRINK // NEAR_SHRINK
         small = self._near.get_rect()
-        combs = areas.merge(areas.grown(areas.scaled(a, NEAR_SHRINK), n, small) for a in cells)
+        combs = areas.merge((areas.grown(areas.scaled(a, NEAR_SHRINK), n, small) for a in cells), tight=True)
         for c in combs:
             self._comb.blit(self._combined(c), c)
         m = NEAR_SHRINK // 2
         halfb = self.glow.get_rect()
-        for hr in areas.merge(areas.grown(pygame.Rect(c.x * m, c.y * m, c.w * m, c.h * m), m, halfb)
-                              for c in combs):
+        halves = (areas.grown(pygame.Rect(c.x * m, c.y * m, c.w * m, c.h * m), m, halfb) for c in combs)
+        for hr in areas.merge(halves, tight=True):
             self.glow.blit(areas.up(self._comb, m, 1, hr), hr)
             g = pygame.Rect(hr.x * 2, hr.y * 2, hr.w * 2, hr.h * 2)
             s.blit(self._lit, g, g)

@@ -201,7 +201,7 @@ class DotMatrix(Look):
             self._show(s, pygame.Rect(0, 0, dw, dh), whole=True)
             return
         bounds = s.get_rect()
-        cells = areas.merge(areas.aligned(r, self.GRID, bounds) for r in rects)
+        cells = areas.merge((areas.aligned(r, self.GRID, bounds) for r in rects), tight=True)
         for a in cells:
             d = areas.scaled(a, PITCH)
             half = pygame.transform.scale(self._raw.subsurface(a), (a.w // 2, a.h // 2))
@@ -210,7 +210,7 @@ class DotMatrix(Look):
             pygame.transform.smoothscale(self._dots.subsurface(d), g.size, self._glow.subsurface(g))
             blend_fill(self._glow, self._glow_colour(), pygame.BLEND_MULT, g)
         grid = self._dots.get_rect()
-        for d in areas.merge(areas.grown(areas.scaled(a, PITCH), 2, grid) for a in cells):
+        for d in areas.merge((areas.grown(areas.scaled(a, PITCH), 2, grid) for a in cells), tight=True):
             self._lit.blit(self._coloured(d), d)
             self._show(s, d)
 
