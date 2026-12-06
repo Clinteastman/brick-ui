@@ -48,8 +48,8 @@ dots.picture(p, img, (700, 106, 280, 180))           # grey, then 6 shades of co
 dots.picture(p, img, (700, 306, 280, 180), bits=1)   # lit or not, by Floyd-Steinberg dithering
 ```
 
-This is the "dot-matrix object": one picture shown as the display's own dots inside a normal screen. It needs
-Pillow. A big picture is thousands of dots, too many to redo every frame on the Brick: put it in a layer.
+This is the "dot-matrix object": one picture shown as the display's own dots inside a normal screen. A pygame
+surface needs only pygame; a PIL image needs Pillow. A big picture is thousands of dots, too many to redo every frame on the Brick: put it in a layer.
 
 Compare with `p.picture()` (true colours on top, see [pictures.md](pictures.md)) and
 `p.picture(..., in_look=True)` (drawn as part of the display).

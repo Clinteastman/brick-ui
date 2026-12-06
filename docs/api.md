@@ -153,10 +153,11 @@ The shared settings, read from `file` (default `path()`). `app` names your app f
 - `set(key, value)`: change `"look"`, `"dimmer"` or `"colour"` (the colour of the current look) and save.
   `display.set("dimmer", 2)`
 - `set_app_only(on)`: keep this app's own choice (starting from what it shows now), or go back to the shared one.
-- `reload()`: read the file again.
+- `reload()`: read the file again (not while `unsaved`).
 - `save()`: write the file safely (whole, then renamed over the old one). `set()` calls it.
 
-Attributes: `app`, `file`, `data` (the file's contents).
+Attributes: `app`, `file`, `data` (the file's contents), `unsaved` (True when the last save failed, on a
+read-only card).
 
 ## brick_ui.parts
 
@@ -320,7 +321,8 @@ Every shape takes `colour`, and most take `step` (px between dots) and `r` (dot 
 - `fill(p, rect, inside=None, colour=FILL, grid=GRID, r=R * 0.8)`: a grid of dim dots; `inside(x, y)` keeps some.
 - `block(p, x, y, rows, colour=AMBER, step=9, r=3.2)`: pixel art from rows of `"0"`/`"1"` or `" "`/`"#"`.
   `dots.block(p, 100, 100, ["0110", "1111", "0110"])`
-- `picture(p, img, rect, step=GRID, r=None, bits=None, colour=INK)`: a picture as dots (needs Pillow).
+- `picture(p, img, rect, step=GRID, r=None, bits=None, colour=INK)`: a picture as dots. A pygame surface needs only
+  pygame; a PIL image needs Pillow.
 - `layer(size, look, draw)`: a transparent surface with `draw(painter)` drawn on it once.
   `layer = dots.layer((600, 380), look, draw_cassette)`
 - `stamp(r, colour)`: one anti-aliased dot surface, kept.

@@ -30,8 +30,9 @@ the defaults (plain, step 4, the agreed preset). A look this copy of brick-ui do
 shows as plain, and the file keeps the name so the newer app still finds it.
 
 The file is written whole to a temporary file, flushed to the card and renamed over the old one, so a crash or a
-flat battery never leaves half a file. On a read-only card the choice holds until the app quits. Before each
-change the file is read again, so another app's changes are kept.
+flat battery never leaves half a file. Before each change the file is read again, so
+another app's changes are kept. On a read-only card the save fails quietly: `display.unsaved` is True, the choices
+are kept in memory until the app quits, and `reload()` does not throw them away.
 
 ## In code
 
