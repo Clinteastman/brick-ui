@@ -1,4 +1,4 @@
-"""The dot-matrix look: an early-2000s car-stereo LCD, in a "deep" blue (Dec 2026, coarser dots in 0.5.0).
+"""The dot-matrix look: an early-2000s car-stereo LCD, in a "deep" blue (Dec 2026, coarser dots in the next release).
 
 - One dot every 5 px: 204 x 153 dots on the Brick. The Brick's screen is about 400 ppi, so at 4 px with soft
   edges the dots ran together and the screen read as flat blue. 5 px dots with a hard dark gap read as dots

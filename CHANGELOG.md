@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (unreleased)
+## Unreleased (the version is set when it merges: 0.6.0 if the native core takes 0.5.0)
 
 - **Dot-matrix reads as dots on the Brick**: one dot every 5 px (204 x 153, was 4 px and 256 x 192), each a hard
   4 px square with a 1 px dark gap (half-lit corners), and no glow. On the Brick's 400 ppi screen the old soft,
