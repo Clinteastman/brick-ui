@@ -62,6 +62,24 @@ frame, 6 Dec 2026; 0.4.0 finishes whole frames, 0.4.1 passes `changed=`):
 | | GPU, 0.4.1 | 9.1 | 10.7 | 11.6 |
 | list and home (whole frames) | software | the same | the same | the same |
 
+### When the app draws the whole frame: `changed="auto"`
+
+Many apps draw the whole screen every frame and do not track what changed. Pass `changed="auto"`:
+`screen.show(p, "auto")`, or `p.finish("auto")` without a `Screen`. The Painter keeps the last frame as drawn,
+compares the new one with it in bands of 16 rows, and:
+
+- **nothing changed** (and nothing on top moved): no finish, no flip or present. `show()` returns `False`.
+- **some bands changed**: only those are finished (CPU path) or sent (GPU path), the same as passing them as
+  `changed=`. Pixel for pixel the same as a whole finish (tests check it).
+- **the first frame, or the first after a new look, COLOUR or DIMMER**: finished whole, by itself.
+
+The compare costs about 0.2 ms a frame on a PC; on the Brick see the table below. The app needs no
+`partial=True` and no rects. It must still draw the whole frame every time (the Painter compares all of it). A
+picture on top redrawn in place (the same object) is not seen by the compare: call `p.changed_on_top()`, and on the
+GPU path `screen.changed(surf)` as before.
+
+AUTO_NUMBERS
+
 ## The GPU path
 
 `Screen.open()` (see [api.md](api.md#brick_uiscreen)) sends each frame to the GPU once and does the look's mesh,

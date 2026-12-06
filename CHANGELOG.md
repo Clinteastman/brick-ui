@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.3 (December 2026)
+
+- **`changed="auto"`**: `p.finish("auto")` and `screen.show(p, "auto")` for apps that draw the whole frame each time.
+  The Painter keeps the last frame as drawn, compares the new one in bands of 16 rows (`areas.diff`, compared as
+  bytes a band at a time), and finishes (CPU) or sends (GPU) only the bands that changed. Nothing changed: no
+  finish and no flip or present, and `finish()` / `show()` return `False`. Pixel for pixel the same as a whole
+  finish (tests check every look at DIMMER 4 and 1). A new look, COLOUR or DIMMER, or a new size, is finished
+  whole by itself. Things on top that move or change also show a frame; `p.changed_on_top()` for a picture redrawn
+  in place.
+- Looks: `REACH`, `redone(rects, bounds)` and `can_redo(size)` say what a partial finish rewrites.
+- **Bench**: `auto-idle`, `auto-scroll` and `auto-progress` screens, FM-1-like, drawn whole and passed as `"auto"`.
+- **Docs**: a cookbook recipe, `changed="auto"` in `speed-and-battery.md`, the API reference, `llms.txt` and the
+  LLM guide.
+
 ## 0.4.2 (December 2026)
 
 - **Live pictures**: `brick_ui.LivePicture` shows a small picture that changes every frame (a device's screen

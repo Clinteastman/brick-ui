@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.4.2, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.4.3, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, 
                       pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.4.2"`.
+`brick_ui.__version__` is `"0.4.3"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -73,6 +73,16 @@ Pictures:
   nothing outside them was; things on top (`picture`, `warp`, `quad`, `shadow`, `keep`) are added again every frame
   they show, as on the GPU path. `None`: the whole frame was drawn. After a COLOUR or DIMMER change or a new look, draw
   the whole frame again and pass `None`: colours are mapped by the look as they are drawn, so pixels left from before keep the old ones.
+  `changed="auto"`: the app drew the whole frame, and the Painter works out what changed by comparing it with the
+  last frame (in bands of 16 rows, about 0.2 ms on a PC). Nothing changed: nothing is finished, and `finish()`
+  returns `False` (nothing to show; the surface holds the frame as drawn). Otherwise only the changed bands are
+  finished, pixel for pixel as a whole finish, and it returns `True`. The first frame, and the first after a new
+  look, COLOUR or DIMMER, is finished whole by itself. Things on top that move or change also make a frame show.
+  See [partial frames](speed-and-battery.md#partial-frames).
+- `changed_on_top()`: for `changed="auto"`: a picture on top was redrawn in place (the same object), so the next
+  frame is shown even if nothing else changed.
+- `auto()`: the step of `finish("auto")` that compares the frame: the rects that changed, `None` for a whole
+  finish, or `False` when nothing changed. `screen.show(p, "auto")` uses it on the GPU path.
 
 A picture turned in 3D, on top of the look like colour pictures (see `brick_ui.ontop`):
 
@@ -118,6 +128,9 @@ Helpers for parts of the screen (rects), used by partial finishes and texture up
 - `clipped(rects, bounds)`: the rects inside bounds, empty ones left out.
 - `merge(rects)`: rects that overlap or touch joined into the box round them, until none do.
 - `minus(r, others)`: the parts of `r` outside every rect in `others`.
+- `diff(a, b, band=16, chunk=64)`: where two surfaces of the same size differ: bands `band` rows tall, each cut
+  down to the columns that differ (in steps of `chunk` px). `[]` when they are the same; the whole rect when their
+  sizes or layouts differ.
 - `aligned(r, step, bounds)`: `r` grown out to whole cells of a `step` px grid. `grown(r, by, bounds)`: `r` grown
   by `by` px. `scaled(r, k)`: `r` in a layer `k` times smaller.
 - `up(small, n, at, area)`: part `area` of `small` grown `n` times smoothly, small pixel `i` landing on big pixel
@@ -143,7 +156,9 @@ screen.show(p)                              # instead of p.finish() and pygame.d
 - `surface`: the surface to draw on (always the app's size). `mode`: `gpu` or `software`.
 - `show(p, changed=None)`: finish and show the frame. `changed`: a list of rects drawn since the last frame, if
   known (same rules as `p.finish(changed)`). GPU path: only those are sent (a 100-row strip costs 0.8 ms on the
-  Brick, the whole frame 2.9 ms). Software path: the look redoes only what they affect.
+  Brick, the whole frame 2.9 ms). Software path: the look redoes only what they affect. `changed="auto"`: the app
+  drew the whole frame and the Painter finds what changed (`p.finish("auto")`); only that is finished and sent, and
+  when nothing changed nothing is shown (no flip, no present). Returns `False` then, `True` when a frame was shown.
 - `compose(p, changed=None)`: `show()` without the present, for tests.
 - `ready(surf)`: a loaded picture in a layout quick to draw. Use it instead of `convert_alpha()`, which fails on
   the GPU path (there is no display mode there).
@@ -286,6 +301,8 @@ The plain look, and the base of every look. Class attributes: `name`, `title`, `
   `redone`: the rects the last partial finish redid (`None` after a whole finish). `written(bounds)`: where the last
   `finish()` wrote on the frame: rects (none for plain), or `None` for all of it. The Painter uses it to put a live
   picture back only where the look wrote over it.
+- `can_redo(size)`: the next `finish(surface, changed)` on a frame of this size will redo only what the rects
+  affect (each lined up on `GRID` and grown by `REACH`), not the whole frame.
 
 `Vfd` and `DotMatrix` are subclasses; see [inside the looks](#inside-the-looks).
 

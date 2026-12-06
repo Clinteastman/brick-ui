@@ -42,6 +42,15 @@ class Painter:
         # sets it too, but that first partial frame must have been drawn whole.
         self.partial = partial
         self.frames = 0  # frames finished (live pictures share one frame's changes between their placements)
+        # changed="auto": the last frame as drawn (to find what changed), and as shown (for a look that rewrites
+        # the frame: what to put back outside the changed parts), the look it was drawn in, and what was on top
+        self._drawn = None
+        self._shown = None
+        self._drawn_for = None
+        self._tops = None
+        self._tops_seen = None
+        self._sums = None
+        self._show_next = False
         self.small, self.body, self.big = Letters(SMALL), Letters(BODY), Letters(BIG)
 
     def font(self, size: int) -> Letters:
@@ -225,7 +234,38 @@ class Painter:
         """Keep this part of the frame (already drawn) out of the look: finish() puts it back as drawn."""
         self.kept.append(pygame.Rect(rect).clip(self.s.get_rect()))
 
-    def finish(self, changed=None) -> None:
+    def changed_on_top(self) -> None:
+        """For changed="auto": something on top (a picture) was redrawn in place, so the next frame is shown even
+        if nothing else changed."""
+        self._show_next = True
+
+    def auto(self):
+        """For changed="auto": compare the frame just drawn (all of it) with the last one. Returns the rects that
+        differ, None when the whole frame must be finished (the first frame, a new look, COLOUR, DIMMER or size),
+        or False when nothing changed at all (nothing on top either): no finish or show is needed."""
+        s, look = self.s, self.look
+        key = (look, look.preset, look.dimmer, s.get_size())
+        tops = tuple(_top_key(t) for t in self.over) + tuple(("k",) + tuple(r) for r in self.kept)
+        same_tops, self._tops = tops == self._tops, tops
+        self._tops_seen = list(self.over)  # kept alive, so a new picture cannot get an old one's id
+        sums = areas.sums(s)
+        if self._drawn is None or key != self._drawn_for or self._drawn.get_size() != s.get_size():
+            self._drawn = s.copy()
+            self._drawn_for = key
+            self._sums = sums
+            self._show_next = False
+            return None
+        bands = [i for i, (a, b) in enumerate(zip(sums, self._sums)) if a != b]
+        self._sums = sums
+        rects = areas.diff(s, self._drawn, bands=bands) if bands else []
+        for r in rects:
+            self._drawn.blit(s, r, r)
+        if not rects and same_tops and not self._show_next:
+            return False
+        self._show_next = False
+        return rects
+
+    def finish(self, changed=None) -> bool:
         """End the frame: the look laid over it, then the kept parts and the true-colour pictures on top. Call it
         once per frame, before pygame.display.flip().
 
@@ -233,7 +273,61 @@ class Painter:
         they affect (VFD and dot-matrix cost about what plain costs when little changes). Every pixel of each
         changed rect must have been drawn; outside them, leave the frame as the last finish left it. Things on top
         (picture, warp, quad, shadow, keep) are added again every frame they show, as on the GPU path: last
-        frame's are taken off first. None (the default): the whole frame was drawn."""
+        frame's are taken off first. None (the default): the whole frame was drawn.
+
+        changed="auto": the whole frame was drawn, and the Painter works out what changed by comparing it with
+        the last one (in bands of 16 rows). Nothing changed: no finish, and finish() returns False (nothing to
+        show). The first frame, and the first after a new look, COLOUR or DIMMER, is finished whole. Returns True
+        when there is a frame to show."""
+        if isinstance(changed, str):
+            if changed != "auto":
+                raise ValueError("changed is None, a list of rects or \"auto\", not %r" % changed)
+            return self._finish_auto()
+        self._drawn = self._shown = self._tops = None  # the next "auto" frame is finished whole
+        self._finish(changed)
+        return True
+
+    def _finish_auto(self) -> bool:
+        s, look = self.s, self.look
+        rects = self.auto()
+        if rects is False:
+            self.over.clear()
+            self.kept.clear()
+            return False
+        takes = _takes_changed(look)
+        if not takes:
+            rects = None  # a look of the app's own that only takes the whole frame
+        rewrites = takes and bool(look.GRID)  # the look changes pixels it was not given (mesh, glow, dots)
+        if rects is not None and not rewrites:
+            # the frame was drawn again under a live picture, which puts back only its own changed parts
+            rects = rects + [t.bounds().clip(s.get_rect()) for t in self.over if getattr(t, "live", False)]
+        if rects is not None and rewrites:
+            bounds = s.get_rect()
+            reach = areas.merge((areas.grown(areas.aligned(r, look.GRID, bounds), look.REACH, bounds) for r in rects),
+                                tight=True)
+            if (not look.can_redo(s.get_size()) or self._shown is None or self._shown.get_size() != s.get_size()
+                    or _area(reach) > AUTO_WHOLE * _area([bounds])):
+                rects = None  # it would finish the whole frame anyway, or most of it
+            else:
+                # s holds the frame as drawn everywhere: outside the changed parts put back what was shown
+                for piece in areas.minus(s.get_rect(), rects):
+                    s.blit(self._shown, piece, piece)
+        self.partial = True
+        last_tops = [at for _under, at in self._under]
+        self._finish(rects)
+        if not rewrites:
+            self._shown = None
+        elif rects is None or look.written(s.get_rect()) is None:
+            if self._shown is None or self._shown.get_size() != s.get_size():
+                self._shown = s.copy()
+            else:
+                self._shown.blit(s, (0, 0))
+        else:
+            for r in look.written(s.get_rect()) + last_tops + [at for _under, at in self._under]:
+                self._shown.blit(s, r, r)
+        return True
+
+    def _finish(self, changed=None) -> None:
         s = self.s
         rects = None if changed is None else areas.clipped(changed, s.get_rect())
         if changed is not None:
@@ -419,6 +513,26 @@ def steps(p: Painter, trail, step: int) -> None:
 
 
 _PICTURES: dict = {}
+
+
+AUTO_WHOLE = 0.5  # changed="auto" finishes the whole frame once a partial finish would redo more than this part
+
+
+def _area(rects) -> int:
+    return sum(r.w * r.h for r in rects)
+
+
+def _top_key(thing) -> tuple:
+    """What a thing on top is, to tell whether the things on top changed between frames."""
+    if isinstance(thing, _ontop.Picture):
+        return ("p", id(thing.surf), tuple(thing.at))
+    if isinstance(thing, _ontop.Warp):
+        return ("w", id(thing.surf), tuple(tuple(r) for r in thing.rows), thing.brightness)
+    if isinstance(thing, _ontop.Quad):
+        return ("q", tuple(thing.points), thing.colour)
+    if isinstance(thing, _ontop.Shadow):
+        return ("s", tuple(thing.box), thing.darkness, thing.soft_part)
+    return ("?", id(thing))
 
 
 _TAKES: dict = {}

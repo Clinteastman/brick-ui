@@ -64,7 +64,7 @@ from brick_ui import Painter, dots, looks, ontop, parts, pictures  # noqa: E402
 from brick_ui.painter import forget_picture  # noqa: E402
 from brick_ui.pacer import Pacer  # noqa: E402
 from brick_ui.parts import Row  # noqa: E402
-from brick_ui.style import AMBER, BG, DIM, INK, LEFT, TOP, H, W  # noqa: E402
+from brick_ui.style import AMBER, BG, DIM, INK, LEFT, RIGHT, TOP, H, W  # noqa: E402
 from gallery import TILES  # noqa: E402
 
 ROWS = [Row("Mellow Pad", "v2.1 by audiomaker", "Now"), Row("Bass Station", "v1.0", "Play"), Row("Drum Kit"),
@@ -150,6 +150,37 @@ def screen_tape_colour(p: Painter, n: int):
     return screen_tape(p, n, colour=True)
 
 
+def fm1_list(p: Painter, sel: int, progress: float | None = None) -> None:
+    """An FM-1 Manager-like screen, all of it drawn each frame: a list, and a progress bar under it."""
+    p.header("Saved", right="12 firmwares")
+    parts.list_rows(p, ROWS[:6], sel % 6, bottom=TOP + 440)
+    if progress is not None:
+        y = TOP + 470
+        p.text(LEFT, y, "Installing Mellow Pad", p.small, DIM)
+        p.rect((70, 70, 70), (LEFT, y + 34, RIGHT - LEFT, 16))
+        p.rect(AMBER, (LEFT, y + 34, round((RIGHT - LEFT) * progress), 16))
+        p.text(RIGHT, y, "%d%%" % (progress * 100), p.small, INK, right=True)
+    p.footer([("a", "Install"), ("b", "Back")])
+
+
+def screen_auto_idle(p: Painter, n: int):
+    """The whole screen drawn each frame, the same every time, passed as changed="auto": nothing is shown."""
+    fm1_list(p, 2)
+    return "auto"
+
+
+def screen_auto_scroll(p: Painter, n: int):
+    """The whole screen drawn each frame, the chosen row moving each frame (scrolling), changed="auto"."""
+    fm1_list(p, n)
+    return "auto"
+
+
+def screen_auto_progress(p: Painter, n: int):
+    """The whole screen drawn each frame, a progress bar moving a few px each frame, changed="auto"."""
+    fm1_list(p, 2, n % 300 / 300)
+    return "auto"
+
+
 PARTIAL = (screen_tape, screen_tape_colour)  # screens that pass changed=: their Painter is made with partial=True
 
 
@@ -158,7 +189,8 @@ def draw_partial(screen_name: str) -> bool:
 
 
 SCREENS = {"list": screen_list, "home": screen_home, "playing": screen_playing, "tape": screen_tape,
-           "tape-colour": screen_tape_colour}
+           "tape-colour": screen_tape_colour, "auto-idle": screen_auto_idle, "auto-scroll": screen_auto_scroll,
+           "auto-progress": screen_auto_progress}
 
 
 def p95(values) -> float:
@@ -186,10 +218,8 @@ def time_frames(screen, name: str, dimmer: int, draw, frames: int, flip: bool) -
         t1 = time.perf_counter()
         if shown is not None:
             shown.show(p, changed)
-        else:
-            p.finish(changed)
-            if flip:
-                pygame.display.flip()
+        elif p.finish(changed) is not False and flip:  # False: nothing changed, nothing to show
+            pygame.display.flip()
         t2 = time.perf_counter()
         if n >= 3:  # the first frames make caches
             whole.append((t2 - t0) * 1000)
@@ -525,10 +555,8 @@ def run_capped(screen, look_name: str, screen_name: str, seconds: float, fps: fl
                 changed = draw(p, pacer.drawn - 1)  # from frame 0: due() has counted this one already
             if shown is not None:
                 shown.show(p, changed)
-            else:
-                p.finish(changed)
-                if flip:
-                    pygame.display.flip()
+            elif p.finish(changed) is not False and flip:  # False: nothing changed, nothing to show
+                pygame.display.flip()
             b = time.perf_counter()
             work.append((b - a) * 1000)
             starts.append(b)
