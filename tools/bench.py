@@ -3,6 +3,7 @@
     python3 tools/bench.py [--frames 90] [--window | --headless] [--save]
     python3 tools/bench.py --power [--seconds 20] [--headless] [--save]
     python3 tools/bench.py --glass [--budget 3] [--save]
+    python3 tools/bench.py --live [--frames 300] [--render software|gpu] [--save]
 
 Time: for each look and DIMMER step, typical screens drawn frame after frame:
 - list: a still list (the same frame drawn again; what a redraw on a button press costs),
@@ -16,6 +17,12 @@ Gives the median and the 95th percentile (p95) of the whole frame and of the loo
 Glass (--glass): brick_ui.glass at the tape's size (992 x 584), a clear and a smoked cassette shell, with and
 without numpy: making the Glass, a whole bake and a re-bake of a tape pack's rect, each spread over frames at
 --budget ms a frame (the frames it takes, the CPU it costs in all, what one frame's share takes), and showing it.
+
+Live (--live): a streamed 240 x 240 screen (the FM-1's) shown 3 times as big, 720 x 720, its pixels changing in
+about a dozen small rects a frame (350 a second at 30, as the real FM-1 sends). The stand-in apps used before
+LivePicture (the picture scaled to 720 by the app, p.picture() and forget_picture() each frame, whole frames)
+against brick_ui.LivePicture (changed rects only, partial frames). Gives ms a frame (draw + show, median and p95),
+CPU ms a frame and, on the GPU path, texture uploads a frame.
 
 Power (--power, on the Brick): for each look at the top step, three ways an app runs, each for --seconds:
 - idle: nothing changes; the Pacer draws nothing and sleeps,
@@ -54,6 +61,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pygame  # noqa: E402
 
 from brick_ui import Painter, dots, looks, ontop, parts, pictures  # noqa: E402
+from brick_ui.painter import forget_picture  # noqa: E402
 from brick_ui.pacer import Pacer  # noqa: E402
 from brick_ui.parts import Row  # noqa: E402
 from brick_ui.style import AMBER, BG, DIM, INK, LEFT, TOP, H, W  # noqa: E402
@@ -192,6 +200,102 @@ def time_frames(screen, name: str, dimmer: int, draw, frames: int, flip: bool) -
     med = statistics.median(whole)
     return {"median": med, "p95": p95(whole), "finish": statistics.median(finish), "finish_p95": p95(finish),
             "fps": 1000 / med, "made": made * 1000, "cpu": statistics.mean(cpu)}
+
+
+# ---------------------------------------------------------------------- live ---
+LIVE_BOX = pygame.Rect(152, 24, 720, 720)
+
+
+def live_changes(pic: pygame.Surface, rng, n: int = 12) -> list[pygame.Rect]:
+    """n small parts of a 240 x 240 picture redrawn in place, as the FM-1's screen changes (text and meters)."""
+    out = []
+    for _ in range(n):
+        r = pygame.Rect(rng.randrange(240), rng.randrange(240), rng.randrange(4, 48), rng.randrange(6, 20))
+        r = r.clip(pic.get_rect())
+        pic.fill((rng.randrange(256), rng.randrange(256), rng.randrange(256)), r)
+        out.append(r)
+    return out
+
+
+def live_frame_ui(p: Painter) -> None:
+    p.header("Live screen", right="FM-1")
+    p.footer([("b", "Back")])
+
+
+def time_live(screen, look_name: str, way: str, frames: int, flip: bool, fps: float = 30) -> dict:
+    """One look, the stand-in (way "stand-in") or LivePicture ("live"), for frames frames, started at most fps a
+    second (as the Pacer would), so CPU % is what the app costs at that cap."""
+    import random
+
+    from brick_ui import LivePicture
+
+    rng = random.Random(1)
+    shown = None if isinstance(screen, pygame.Surface) else screen
+    surface = screen if shown is None else shown.surface
+    look = looks.make(look_name)
+    p = Painter(surface, look, partial=way == "live")
+    pic = pygame.Surface((240, 240))
+    pic.fill((20, 20, 24))
+    big = pygame.Surface(LIVE_BOX.size)
+    lp = LivePicture(pic)
+    whole, cpu, uploads = [], [], []
+    w0 = c_0 = None
+    for n in range(frames + 3):
+        if n == 3:
+            w0, c_0 = time.perf_counter(), time.process_time()
+        due = time.perf_counter() + 1 / fps
+        rects = live_changes(pic, rng)
+        t0, c0 = time.perf_counter(), time.process_time()
+        if way == "live":
+            changed = None
+            if n == 0:
+                p.fill()
+                live_frame_ui(p)
+            else:
+                changed = []
+            lp.changed(rects)
+            before = lp.uploads
+            lp.draw(p, LIVE_BOX)
+        else:
+            changed = None
+            p.fill()
+            live_frame_ui(p)
+            pygame.transform.scale(pic, LIVE_BOX.size, big)
+            forget_picture(big)
+            p.picture(big, LIVE_BOX)
+        if shown is not None:
+            shown.show(p, changed)
+        else:
+            p.finish(changed)
+            if flip:
+                pygame.display.flip()
+        if n >= 3:
+            whole.append((time.perf_counter() - t0) * 1000)
+            cpu.append((time.process_time() - c0) * 1000)
+            if way == "live":
+                uploads.append(lp.uploads - before)
+        if shown is not None or flip:
+            pygame.event.pump()
+        wait = due - time.perf_counter()
+        if wait > 0:
+            time.sleep(wait)
+    load = (time.process_time() - c_0) / (time.perf_counter() - w0) * 100
+    return {"median": statistics.median(whole), "p95": p95(whole), "cpu": statistics.mean(cpu), "load": load,
+            "uploads": statistics.mean(uploads) if uploads else None}
+
+
+def bench_live(screen, frames: int, flip: bool, fps: float = 30) -> list[str]:
+    lines = ["| Look | Way | Median | p95 | CPU ms | CPU % | Uploads a frame |", "|---|---|---|---|---|---|---|"]
+    print(lines[0], flush=True)
+    for name in looks.READY:
+        for way in ("stand-in", "live"):
+            r = time_live(screen, name, way, frames, flip, fps)
+            row = "| %s | %s | %.1f | %.1f | %.1f | %.0f | %s |" % (
+                name, way, r["median"], r["p95"], r["cpu"], r["load"],
+                "-" if r["uploads"] is None else "%.1f" % r["uploads"])
+            lines.append(row)
+            print(row, flush=True)
+    return lines
 
 
 # ---------------------------------------------------------------------- power ---
@@ -454,6 +558,8 @@ def main(argv=None) -> int:
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--glass", action="store_true", help="the cost of brick_ui.glass at the tape's size")
     ap.add_argument("--budget", type=float, default=3.0, help="--glass: ms of baking a frame")
+    ap.add_argument("--live", action="store_true",
+                    help="a streamed 240 x 240 screen at 720: stand-in against LivePicture")
     ap.add_argument("--render", choices=("software", "gpu"), help="show through brick_ui.screen.Screen this way")
     opts = ap.parse_args(argv)
     pygame.font.init()
@@ -476,7 +582,8 @@ def main(argv=None) -> int:
         flip = not opts.headless
     head = "%s, display %s, SDL %s, pygame %s, %s" % (socket.gethostname(), driver, pygame.get_sdl_version(),
                                                        pygame.version.ver, time.strftime("%Y-%m-%d %H:%M"))
-    what = "capped" if opts.capped else "power" if opts.power else "glass" if opts.glass else "frames"
+    what = ("capped" if opts.capped else "power" if opts.power else "glass" if opts.glass else "live" if opts.live
+            else "frames")
     lines = ["# brick-ui bench: %s" % {"capped": "at the frame cap", "frames": "frame times"}.get(what, what), "",
              head, ""]
     print(head, flush=True)
@@ -495,6 +602,12 @@ def main(argv=None) -> int:
                     name, screen_name, r["median"], r["p95"], r["cpu"], r["fps"], r["gap"], r["gap_p95"])
                 lines.append(row)
                 print(row, flush=True)
+    elif opts.live:
+        fps = opts.fps or 30
+        lines += ["A 240 x 240 picture at 720 x 720, about 12 changed rects a frame, at most %g frames a second." % fps,
+                  "ms a frame (draw + show), median and p95; CPU ms: this process's CPU ms a frame (mean); CPU %: its",
+                  "CPU time over wall time at that cap; uploads: texture uploads a frame (GPU path).", ""]
+        lines += bench_live(screen, opts.frames, flip, fps)
     elif opts.glass:
         lines += ["Glass at %d x %d, baked at most %.1f ms a frame. Make: Glass() once per shell. Frames: how many"
                   % (TAPE + (opts.budget,)),

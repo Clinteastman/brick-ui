@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = sorted([ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "CHANGELOG.md", ROOT / "llms.txt"] +
                list((ROOT / "docs").glob("*.md")))
 MODULES = ["dots", "fonts", "hold", "inputs", "keyboard", "looks", "looks.base", "looks.vfd", "looks.dotmatrix",
-           "pacer", "painter", "parts", "pictures", "pixelfont", "settings", "style", "screen", "gpu", "ontop", "glass"]
+           "pacer", "painter", "parts", "pictures", "pixelfont", "settings", "style", "screen", "gpu", "ontop", "glass",
+           "live"]
 
 
 def test_the_pages_are_there():

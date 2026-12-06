@@ -22,7 +22,7 @@ Every COLOUR at every DIMMER step: [plain](gallery/plain/colours.png), [VFD](gal
 | Built for | TrimUI Brick (aarch64), KNULLI Linux |
 | Python | 3.12 |
 | pygame | 2.5.2 (the tests use the same version) |
-| Screen | 1024 x 768 at 60 Hz. brick-ui 0.4.1 draws at this size only. |
+| Screen | 1024 x 768 at 60 Hz. brick-ui 0.4.2 draws at this size only. |
 | Controllers | "TRIMUI Brick Pro Controller" and "TRIMUI Brick Controller" (both button numberings) |
 
 **Tested:** the TrimUI Brick only. **Expected to work, not tested:** other Linux handhelds with Python 3 and
@@ -88,6 +88,7 @@ More examples, each runnable on a desktop or the Brick:
 | [`examples/playing_screen.py`](examples/playing_screen.py) | A cassette in dots, turning reels, a counter, a colour picture on top, frame pacing. |
 | [`examples/custom_look.py`](examples/custom_look.py) | A new look, tried out from an app. |
 | [`examples/glass_shell.py`](examples/glass_shell.py) | A clear shell over a background (glass), `Screen`, and partial frames. |
+| [`examples/live_screen.py`](examples/live_screen.py) | A small screen streamed live, shown 3 times as big with `LivePicture`. |
 
 Every example runs headless for a few frames when `BRICK_UI_FRAMES` is set, and the tests run them all.
 
@@ -143,7 +144,7 @@ overwritten unless you pass `--force`. See [docs/vendoring.md](docs/vendoring.md
   [frame pacing](docs/pacer.md), [glass](docs/glass.md), [speed and battery](docs/speed-and-battery.md).
 - [docs/api.md](docs/api.md): every public function and class.
 - [docs/cookbook.md](docs/cookbook.md): a list screen, a settings screen, a playing screen, a clear shell with
-  partial frames, a new look, a new COLOUR.
+  partial frames, a screen streamed live, a new look, a new COLOUR.
 - [docs/design-rules.md](docs/design-rules.md): the rules every look and screen keeps.
 - [docs/llm-guide.md](docs/llm-guide.md) and [llms.txt](llms.txt): one read for a language model writing a
   brick-ui app.

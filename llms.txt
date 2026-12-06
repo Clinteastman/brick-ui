@@ -2,14 +2,14 @@
 
 > A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, Python 3.12, pygame 2.5.2, 1024 x 768). Apps draw through a Painter, use shared screen parts, and show in the display look the user picked (plain, VFD or dot-matrix, each with COLOUR presets and a 4-step DIMMER). MIT licence.
 
-Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.draw` on the screen; end every frame with `p.finish()` then `pygame.display.flip()`; use the `Pacer` so a still screen draws nothing (moving screens run at `style.FRAME_RATE`, 30, paced to the vsync; an app may set 60); on the Brick open the display with `Screen.open()` and end frames with `screen.show(p)` (the GPU path); when only small parts change, make the Painter with `partial=True` and pass them, `screen.show(p, changed=[rects])`; load pictures with `screen.ready(img)`, not `convert_alpha()`; take the look from `settings.Settings("my-app").look()`; show colour pictures with `p.picture()`; never edit an app's vendored copy of `brick_ui`. The library draws at 1024 x 768 only in version 0.4.1.
+Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.draw` on the screen; end every frame with `p.finish()` then `pygame.display.flip()`; use the `Pacer` so a still screen draws nothing (moving screens run at `style.FRAME_RATE`, 30, paced to the vsync; an app may set 60); on the Brick open the display with `Screen.open()` and end frames with `screen.show(p)` (the GPU path); when only small parts change, make the Painter with `partial=True` and pass them, `screen.show(p, changed=[rects])`; load pictures with `screen.ready(img)`, not `convert_alpha()`; take the look from `settings.Settings("my-app").look()`; show colour pictures with `p.picture()`, and a picture that changes every frame (a streamed screen) with `LivePicture` (`live.changed(rects)`, `live.draw(p, box)`); never edit an app's vendored copy of `brick_ui`. The library draws at 1024 x 768 only in version 0.4.2.
 
 ## Start here
 
 - [LLM guide](docs/llm-guide.md): one read with the API, conventions, do's and don'ts, and a full worked app
 - [README](README.md): what it is, hardware, quick start, install, vendoring
 - [API reference](docs/api.md): every public function and class, with arguments and short examples
-- [Cookbook](docs/cookbook.md): a list screen, a settings screen, a playing screen, a clear shell with partial frames, a new look, a new COLOUR preset
+- [Cookbook](docs/cookbook.md): a list screen, a settings screen, a playing screen, a clear shell with partial frames, a screen streamed live, a new look, a new COLOUR preset
 
 ## Features
 
@@ -21,7 +21,7 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [COLOUR](docs/colour.md): each look's presets
 - [DIMMER](docs/dimmer.md): 4 steps, 3:1 contrast floor
 - [The settings file](docs/settings.md): where it lives, what is in it, the shared settings rows
-- [Pictures](docs/pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), line pictures, big numbers, dials
+- [Pictures](docs/pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), live pictures (`LivePicture`, a streamed screen), line pictures, big numbers, dials
 - [Dots](docs/dots.md): shapes and pictures made of dots, layers
 - [Glass](docs/glass.md): what is behind, seen through thick glass or plastic (`glass.Glass`, `p.glass`), baked once and re-baked by parts
 - [Speed and battery](docs/speed-and-battery.md): the rules, the GPU path, partial frames (`changed=`), and the measured numbers
@@ -34,6 +34,7 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [playing_screen.py](examples/playing_screen.py): dots, turning reels, a counter, a colour picture, the Pacer
 - [custom_look.py](examples/custom_look.py): a new look
 - [glass_shell.py](examples/glass_shell.py): a clear shell over a background, `Screen`, partial frames
+- [live_screen.py](examples/live_screen.py): a 240 x 240 screen streamed live, shown 3 times as big, `LivePicture`
 
 ## Optional
 
