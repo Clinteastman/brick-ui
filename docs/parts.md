@@ -68,6 +68,8 @@ all)`, so you can scroll with `first`.
   something to show as a row or a card.
 - `parts.item_rows(p, items, sel)`: items as rows, the chosen one open with what it does and its link.
 - `parts.item_cards(p, items, sel, cols=2, rows=1)`: items as cards, a page at a time, "3 of 201" bottom right.
+- A long list (1,000 items) need not be made whole each frame: pass only a window of it with `first=` (where
+  the window starts) and `total=` (the whole list's size). The notes and page count then count the whole list.
 - `parts.item_row`, `parts.item_card` and `parts.thumb` draw one of each.
 
 An item's picture is shown in true colours, on top of the look (see [pictures.md](pictures.md)).
