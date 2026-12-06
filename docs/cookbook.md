@@ -148,6 +148,80 @@ lines in the others. The cover keeps its true colours:
             p.picture(cover, pygame.Rect(RIGHT - 240, TOP + 180, 240, 240))  # true colours, on top of the look
 ```
 
+## A clear shell over a background, with partial frames
+
+From [`examples/glass_shell.py`](../examples/glass_shell.py): what is behind a clear plastic shell, bent by it,
+and a counter that is the only part of the frame drawn again. It uses `Screen`, so it takes the GPU path on the
+Brick, and the Pacer paces it to the vsync at `style.FRAME_RATE` (30).
+
+The Painter is told the app will pass `changed=`, and the Glass is made once, while loading. `bake()` returns at
+once: the bake is done over the next frames, a few ms each.
+
+<!-- from examples/glass_shell.py -->
+```python
+    screen = Screen.open()  # the GPU path when SDL has one, else software
+    display = settings.Settings("glass-example")
+    look = display.look()
+    p = Painter(screen.surface, look, partial=True)  # this app passes changed=
+    pacer = Pacer(look, screen=screen)  # style.FRAME_RATE (30) while moving, paced to the vsync
+```
+
+<!-- from examples/glass_shell.py -->
+```python
+    g = glass.Glass(glass.slab(SHELL.size, edge=28, radius=36), bend=7, ghost=0.12, blur=2, fresnel=0.35,
+                    shine=0.5, tint=(225, 232, 240), tint_amount=0.2, haze=0.08)  # once, while loading
+    behind = pygame.Surface(SHELL.size)
+    radius = 60
+    draw_behind(behind, radius)
+    b = g.bake(behind)  # baked over the next frames, a few ms each
+```
+
+When something behind changes, draw the change into `behind` and mark that rect: only it, and what the glass
+bends it into, is baked again.
+
+<!-- from examples/glass_shell.py -->
+```python
+        if now - grown > 2 and radius < 140:  # the pack grew: draw the change behind, re-bake that part
+            grown, radius = now, radius + 4
+            b.dirty(draw_behind(behind, radius))
+```
+
+The first frame is drawn whole. After that only the counter is drawn, and `screen.show()` is told so. The glass
+is on top, so it is added every frame (on the GPU path it is one texture draw):
+
+<!-- from examples/glass_shell.py -->
+```python
+        if pacer.due(moving=True):
+            if whole:
+                p.fill()
+                p.header("Glass", right="clear shell")
+                p.footer([("y", "Dimmer"), ("b", "Quit")])
+            p.rect(BG, COUNTER)  # every pixel of a changed rect is drawn
+            p.text(COUNTER.right, COUNTER.y, "%5.1f" % (now - start), p.big, GREEN, right=True)
+            p.text(COUNTER.right, COUNTER.y + 70, "SECONDS", p.small, DIM, right=True)
+            p.glass(b, SHELL.topleft, ms=3)  # on top: shown every frame, baking up to 3 ms first
+            screen.show(p, None if whole else [COUNTER])
+            whole = False
+```
+
+A new DIMMER needs no whole redraw: the first frame after a new look, COLOUR or DIMMER is finished whole by
+itself from the frame as last drawn.
+
+Things to know:
+
+- The rects must hold every pixel drawn since the last frame, and nothing outside them may have changed. If in
+  doubt, draw the whole frame and pass nothing: that is always right. To keep drawing inside a rect, draw with
+  `p.s.set_clip(rect)`, and set it back with `p.s.set_clip(None)` before the frame is shown.
+- A whole frame gains nothing from `partial=True`. It helps only when a small part changes.
+- The look redoes a margin round each rect (the glow's reach: VFD 40 px, dot-matrix 8 px), so many small rects
+  far apart cost more than one rect round them. `brick_ui.areas` merges and clips rects.
+- When the shell slides on or off the screen, move the baked view: `p.glass(b, new_at)` costs the same anywhere,
+  and the bake goes on. If what is behind changes every frame of a slide, do not mark it dirty each frame (the
+  bake would never catch up): keep showing the last bake, and mark what changed once the slide stops.
+- On the GPU path, a picture on top that you redraw in place (a reel drawn in true colour) gets
+  `screen.changed(surf)` after it changes, not `screen.forget(surf)`: the first sends only the new pixels into the
+  same texture, the second makes a new one (about 1 ms on the Brick).
+
 ## Add a new look
 
 A look is a `Look` subclass with a `name`, a `title`, `PRESETS`, `map_colour()` and `finish()`. This one, from

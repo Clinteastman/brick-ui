@@ -2,21 +2,21 @@
 
 > A pygame UI library for apps on the TrimUI Brick handheld (KNULLI Linux, Python 3.12, pygame 2.5.2, 1024 x 768). Apps draw through a Painter, use shared screen parts, and show in the display look the user picked (plain, VFD or dot-matrix, each with COLOUR presets and a 4-step DIMMER). MIT licence.
 
-Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.draw` on the screen; end every frame with `p.finish()` then `pygame.display.flip()`; use the `Pacer` so a still screen draws nothing; take the look from `settings.Settings("my-app").look()`; show colour pictures with `p.picture()`; never edit an app's vendored copy of `brick_ui`. The library draws at 1024 x 768 only in version 0.3.1.
+Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.draw` on the screen; end every frame with `p.finish()` then `pygame.display.flip()`; use the `Pacer` so a still screen draws nothing (moving screens run at `style.FRAME_RATE`, 30, paced to the vsync; an app may set 60); on the Brick open the display with `Screen.open()` and end frames with `screen.show(p)` (the GPU path); when only small parts change, make the Painter with `partial=True` and pass them, `screen.show(p, changed=[rects])`; load pictures with `screen.ready(img)`, not `convert_alpha()`; take the look from `settings.Settings("my-app").look()`; show colour pictures with `p.picture()`; never edit an app's vendored copy of `brick_ui`. The library draws at 1024 x 768 only in version 0.4.1.
 
 ## Start here
 
 - [LLM guide](docs/llm-guide.md): one read with the API, conventions, do's and don'ts, and a full worked app
 - [README](README.md): what it is, hardware, quick start, install, vendoring
 - [API reference](docs/api.md): every public function and class, with arguments and short examples
-- [Cookbook](docs/cookbook.md): a list screen, a settings screen, a playing screen, a new look, a new COLOUR preset
+- [Cookbook](docs/cookbook.md): a list screen, a settings screen, a playing screen, a clear shell with partial frames, a new look, a new COLOUR preset
 
 ## Features
 
 - [The Painter](docs/painter.md): text, shapes, title, button hints, pictures
 - [Parts](docs/parts.md): lists, settings rows, menus, questions, toasts, chips, items, cards, the first screen, keyboard
 - [Buttons](docs/inputs.md): button names, PC keys, repeats, Start + Select, logo taps, hold to confirm
-- [Frame pacing](docs/pacer.md): draw only when something changed
+- [Frame pacing](docs/pacer.md): draw only when something changed; 30 a second while moving, paced to the vsync; 60 as an option
 - [Looks](docs/looks.md): plain, VFD, dot-matrix, and how a look works
 - [COLOUR](docs/colour.md): each look's presets
 - [DIMMER](docs/dimmer.md): 4 steps, 3:1 contrast floor
@@ -24,7 +24,7 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [Pictures](docs/pictures.md): colour pictures over a look (`p.picture`, `in_look`, `p.keep`), line pictures, big numbers, dials
 - [Dots](docs/dots.md): shapes and pictures made of dots, layers
 - [Glass](docs/glass.md): what is behind, seen through thick glass or plastic (`glass.Glass`, `p.glass`), baked once and re-baked by parts
-- [Speed and battery](docs/speed-and-battery.md): the rules and the measured numbers
+- [Speed and battery](docs/speed-and-battery.md): the rules, the GPU path, partial frames (`changed=`), and the measured numbers
 
 ## Examples
 
@@ -33,6 +33,7 @@ Key rules: draw through the Painter (`p.text`, `p.rect`, ...), never `pygame.dra
 - [settings_screen.py](examples/settings_screen.py): the shared LOOK, COLOUR and DIMMER rows
 - [playing_screen.py](examples/playing_screen.py): dots, turning reels, a counter, a colour picture, the Pacer
 - [custom_look.py](examples/custom_look.py): a new look
+- [glass_shell.py](examples/glass_shell.py): a clear shell over a background, `Screen`, partial frames
 
 ## Optional
 

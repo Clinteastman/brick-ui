@@ -30,6 +30,17 @@
   adds soft diagonal reflections (`glass.bands()`), the bumps' highlights (`glass_maps.facets()`) and light caught by
   the edges (`glass_maps.glints()`).
 - Gallery: a `glass` scene.
+- **Pacer, run as a Port**: with EmulationStation paused the Brick's `present()` often returns before the vsync
+  (the driver queues the frame), so frames could start early and run at 43 to 51 a second at the 30 cap. The Pacer
+  now keeps a floor (no moving frame starts sooner than one interval after the last, less 1.5 ms) and a long-run
+  budget (0.99 of an interval a frame, at most 1.5 ms of credit). Measured as a Port: 28.3 to 30 frames a second,
+  33 ms apart.
+- **Bench**: `--capped` draws from frame 0, so the `tape` screens set themselves up (whole first frame) as an app
+  does. The Brick's before and after numbers at the 30 cap are in `bench/brick-port-capped-2026-12-06.md`.
+- **Docs**: the README gives the speed per look and path; a new example, `examples/glass_shell.py`, and a cookbook
+  recipe show a clear shell over a background with `Screen` and partial frames; `speed-and-battery.md` has the
+  0.3.1 against 0.4.1 numbers at the 30 cap and the partial-frame numbers; `llms.txt` and the LLM guide name
+  `Screen`, `FRAME_RATE`, partial frames and `screen.ready()`.
 
 ## 0.4.0 (December 2026)
 

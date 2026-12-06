@@ -22,7 +22,7 @@ Every COLOUR at every DIMMER step: [plain](gallery/plain/colours.png), [VFD](gal
 | Built for | TrimUI Brick (aarch64), KNULLI Linux |
 | Python | 3.12 |
 | pygame | 2.5.2 (the tests use the same version) |
-| Screen | 1024 x 768 at 60 Hz. brick-ui 0.4.0 draws at this size only. |
+| Screen | 1024 x 768 at 60 Hz. brick-ui 0.4.1 draws at this size only. |
 | Controllers | "TRIMUI Brick Pro Controller" and "TRIMUI Brick Controller" (both button numberings) |
 
 **Tested:** the TrimUI Brick only. **Expected to work, not tested:** other Linux handhelds with Python 3 and
@@ -75,6 +75,9 @@ Three rules make it work in every look:
 2. End every frame with `p.finish()`, then `pygame.display.flip()`.
 3. Let the `Pacer` decide when to draw, so a still screen costs nothing.
 
+On the Brick, open the display with `Screen.open()` and end each frame with `screen.show(p)` instead: it takes the
+GPU path, where the looks cost about what plain costs (see [docs/api.md](docs/api.md#brick_uiscreen)).
+
 More examples, each runnable on a desktop or the Brick:
 
 | Example | Shows |
@@ -84,8 +87,26 @@ More examples, each runnable on a desktop or the Brick:
 | [`examples/settings_screen.py`](examples/settings_screen.py) | The shared LOOK, COLOUR and DIMMER rows, plus a setting of the app's own. |
 | [`examples/playing_screen.py`](examples/playing_screen.py) | A cassette in dots, turning reels, a counter, a colour picture on top, frame pacing. |
 | [`examples/custom_look.py`](examples/custom_look.py) | A new look, tried out from an app. |
+| [`examples/glass_shell.py`](examples/glass_shell.py) | A clear shell over a background (glass), `Screen`, and partial frames. |
 
 Every example runs headless for a few frames when `BRICK_UI_FRAMES` is set, and the tests run them all.
+
+## Speed
+
+Moving screens are capped at `style.FRAME_RATE`, 30 frames a second, shown on every second vsync so they never
+judder; a still screen draws nothing. An app can set 60. Measured on the Brick as a Port, a moving screen at the
+30 cap (median ms a frame of draw, look and show, and CPU; brick-ui 0.3.1 then 0.4.1):
+
+| Look | GPU path | Software path |
+|---|---|---|
+| plain | 23.3 then 22.6 ms, 73% then 71% CPU | 22.9 then 22.1 ms, 74% then 69% CPU |
+| VFD | 27.1 then 22.0 ms, 81% then 72% CPU | 37.7 then 32.2 ms, 100% CPU (25 fps) |
+| dot-matrix | 23.9 then 23.4 ms, 75% then 73% CPU | 59.2 then 45.9 ms, 100% CPU (21 fps) |
+
+So use the GPU path (`Screen`). When only small parts move, pass them (`screen.show(p, changed=[rects])`): a tape
+screen's CPU time halves on the GPU path and drops 3 to 5 times on the software path. Glass is baked over frames,
+3 ms at most a frame. Details and every table: [docs/speed-and-battery.md](docs/speed-and-battery.md) and
+[bench/](bench/).
 
 ## Install
 
@@ -119,10 +140,10 @@ overwritten unless you pass `--force`. See [docs/vendoring.md](docs/vendoring.md
 - Features: [looks](docs/looks.md), [COLOUR](docs/colour.md), [DIMMER](docs/dimmer.md),
   [the settings file](docs/settings.md), [the Painter](docs/painter.md), [parts](docs/parts.md),
   [buttons](docs/inputs.md), [dots](docs/dots.md), [pictures](docs/pictures.md),
-  [frame pacing](docs/pacer.md), [speed and battery](docs/speed-and-battery.md).
+  [frame pacing](docs/pacer.md), [glass](docs/glass.md), [speed and battery](docs/speed-and-battery.md).
 - [docs/api.md](docs/api.md): every public function and class.
-- [docs/cookbook.md](docs/cookbook.md): a list screen, a settings screen, a playing screen, a new look, a new
-  COLOUR.
+- [docs/cookbook.md](docs/cookbook.md): a list screen, a settings screen, a playing screen, a clear shell with
+  partial frames, a new look, a new COLOUR.
 - [docs/design-rules.md](docs/design-rules.md): the rules every look and screen keeps.
 - [docs/llm-guide.md](docs/llm-guide.md) and [llms.txt](llms.txt): one read for a language model writing a
   brick-ui app.

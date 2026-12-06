@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.4.0, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.4.1, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, Painter, draw_keyboard, dots, fonts, 
                       pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.4.0"`.
+`brick_ui.__version__` is `"0.4.1"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),

@@ -16,7 +16,7 @@ EXAMPLES = sorted((ROOT / "examples").glob("*.py"))
 
 def test_the_examples_are_there():
     names = {path.stem for path in EXAMPLES}
-    assert {"hello", "list_app", "settings_screen", "playing_screen", "custom_look"} <= names
+    assert {"hello", "list_app", "settings_screen", "playing_screen", "custom_look", "glass_shell"} <= names
 
 
 @pytest.mark.parametrize("look", ["plain", "vfd", "dotmatrix"])

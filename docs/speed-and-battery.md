@@ -6,8 +6,9 @@ time. These rules keep apps quick and the battery full.
 ## The rules
 
 1. **Draw only when something changed.** Use the [Pacer](pacer.md). A still screen draws no frames at all.
-2. **Cap the rate when something moves.** 30 frames a second for most things, 24 for reels. Never "as fast as
-   possible".
+2. **Cap the rate when something moves.** `style.FRAME_RATE`, 30 frames a second, is the default; on the GPU
+   path the Pacer shows them on every second vsync, so they are evenly spaced. An app that needs 60 sets
+   `style.FRAME_RATE = 60` once at start (see [pacer.md](pacer.md)). Never "as fast as possible".
 3. **No pixel-by-pixel work per frame.** Not in Python, not in a look. Per frame there should only be blits,
    fills, and small `smoothscale`s.
 4. **Make slow things once.** A look makes its mesh, glass, wires and dot masks once, at the first frame. Colours
@@ -15,7 +16,12 @@ time. These rules keep apps quick and the battery full.
 5. **Still shapes in dots go in a layer.** Draw them once with `dots.layer()` and blit the layer each frame
    (see [dots.md](dots.md)). A picture as dots can be thousands of blits; never redo it every frame.
 6. **Make a picture once and pass the same object each frame.** Pictures are kept by the object. If you redraw a
-   picture in place (a reused buffer), call `painter.forget_picture(img)` so the old one is dropped.
+   picture in place (a reused buffer), call `painter.forget_picture(img)` so the old one is dropped; on the GPU
+   path call `screen.changed(img)` too, so its texture gets the new pixels (not `screen.forget(img)`, which makes
+   a new texture).
+9. **Use blits, not blended fills.** On the Brick a blended `fill()` (`BLEND_ADD`, `BLEND_MULT`) costs about 8
+   times a blit of a kept solid surface with the same flag. A look uses `looks.base.blend_fill()`, which does the
+   blit.
 7. **Change the look, not the screen.** `display.apply(look)` keeps the same look object when only DIMMER or COLOUR
    changed, so nothing is made again.
 8. **Tell the look when the screen changes.** `pacer.wake()` does it (it calls `look.changed()`). The VFD glow is
@@ -41,6 +47,20 @@ fresh each frame anyway). The first frame, and the first after a new look, COLOU
 itself from the frame as last drawn; you need not draw it all again. `tools/bench.py` has a `tape` screen that
 does this.
 
+A whole frame gains nothing: pass `changed=` only when a small part changed. The look redoes a margin round each
+rect (the glow's reach), so join rects that are close (`brick_ui.areas.merge`). Measured on the Brick (CPU ms a
+frame, 6 Dec 2026; 0.4.0 finishes whole frames, 0.4.1 passes `changed=`):
+
+| Screen | Path | plain | VFD | dot-matrix |
+|---|---|---|---|---|
+| tape (reels drawn in the look) | software, 0.4.0 | 7.9 | 29.1 | 38.3 |
+| | software, 0.4.1 | 1.5 | 15.0 | 9.0 |
+| tape (true-colour reels on top, `screen.changed()`) | software, 0.4.0 | 8.9 | 29.3 | 38.3 |
+| | software, 0.4.1 | 2.6 | 8.3 | 7.2 |
+| tape | GPU, 0.4.0 | 21.0 | 21.8 | 23.2 |
+| | GPU, 0.4.1 | 9.1 | 10.7 | 11.6 |
+| list and home (whole frames) | software | the same | the same | the same |
+
 ## The GPU path
 
 `Screen.open()` (see [api.md](api.md#brick_uiscreen)) sends each frame to the GPU once and does the look's mesh,
@@ -49,6 +69,31 @@ renderer. `BRICK_UI_RENDER=software` (or `gpu`) forces one. Pass `changed=[rects
 what changed: only those parts are sent (a strip of 100 rows costs 0.8 ms on the Brick, the whole frame 2.9 ms).
 
 ## Measured
+
+### At the 30 cap, as an app runs (0.4.1)
+
+brick-ui 0.3.1 against 0.4.1 on the Brick, run as a Port (EmulationStation paused), with
+`tools/bench.py --capped --fps 30`. A moving screen (the home screen's moving picture, the playing screen) at
+DIMMER 4. Work is the median ms a frame of draw, look and show; CPU is this process's CPU time over wall time
+(one core is 100%; over 100% is a second thread at work).
+
+| Look | Path | Screen | 0.3.1 work | 0.4.1 work | 0.3.1 CPU | 0.4.1 CPU | 0.4.1 frames/s |
+|---|---|---|---|---|---|---|---|
+| plain | GPU | home | 23.3 | 22.6 | 73% | 71% | 29.7 |
+| VFD | GPU | home | 27.1 | 22.0 | 81% | 72% | 28.3 |
+| VFD | GPU | playing | 23.1 | 22.7 | 70% | 73% | 28.7 |
+| dot-matrix | GPU | home | 23.9 | 23.4 | 75% | 73% | 29.8 |
+| plain | software | home | 22.9 | 22.1 | 74% | 69% | 29.5 |
+| VFD | software | home | 37.7 | 32.2 | 102% | 101% | 24.9 |
+| dot-matrix | software | home | 59.2 | 45.9 | 100% | 101% | 21.4 |
+| dot-matrix | software | playing | 54.7 | 46.3 | 102% | 101% | 21.4 |
+
+- On the GPU path every look holds 30 (28.3 to 30 frames a second, 33 ms apart, 95th percentile 36 to 40 ms).
+- On the software path VFD and dot-matrix still cannot hold 30 on whole frames: use the GPU path, or partial frames.
+- A still screen (a list) draws only on the Pacer's idle tick, about 9 frames a second.
+- Full tables, and the 60 cap: [bench/brick-port-capped-2026-12-06.md](../bench/brick-port-capped-2026-12-06.md).
+
+### Uncapped (0.3.0)
 
 brick-ui 0.3.0 on the Brick, full screen, run as a Port (EmulationStation not drawing), with
 `tools/bench.py --frames 60`. Median milliseconds a frame (draw, look and show), at DIMMER 4:
