@@ -15,8 +15,7 @@ The first public version.
 - **Colour pictures over a look**: `p.picture()` keeps true colours on top by default; `in_look=True` draws them as
   part of the display; `p.keep(rect)` keeps a part out of the look; `p.finish()` ends every frame.
 - **Dots**: lines, rings, rounded boxes, paths, grid fills, pixel art and pictures as dots (a pygame surface needs
-  no Pillow), with `dots.layer()` for
-  still shapes.
+  no Pillow), with `dots.layer()` for still shapes.
 - **Pacer**: draw only when something changed, capped rates when moving, sleep when still.
 - **Parts**: lists, settings rows, menu, question, toast, chips, item rows and cards, the first screen, hold bar,
   progress, work screen, cell map, on-screen keyboard.
