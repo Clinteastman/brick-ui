@@ -13,7 +13,7 @@ PAGES = sorted([ROOT / "README.md", ROOT / "CONTRIBUTING.md", ROOT / "CHANGELOG.
                list((ROOT / "docs").glob("*.md")))
 MODULES = ["dots", "fonts", "hold", "inputs", "keyboard", "looks", "looks.base", "looks.vfd", "looks.dotmatrix",
            "pacer", "painter", "parts", "pictures", "pixelfont", "settings", "style", "screen", "gpu", "ontop", "glass",
-           "live"]
+           "live", "native"]
 
 
 def test_the_pages_are_there():

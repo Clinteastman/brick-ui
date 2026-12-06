@@ -21,7 +21,7 @@ Every COLOUR at every DIMMER step: [plain](gallery/plain/colours.png), [VFD](gal
 | Built for | TrimUI Brick (aarch64), KNULLI Linux |
 | Python | 3.12 |
 | pygame | 2.5.2 (the tests use the same version) |
-| Screen | 1024 x 768 at 60 Hz. brick-ui 0.5.2 draws at this size only. |
+| Screen | 1024 x 768 at 60 Hz. brick-ui 0.6.1 draws at this size only. |
 | Controllers | "TRIMUI Brick Pro Controller" and "TRIMUI Brick Controller" (both button numberings) |
 
 **Tested:** the TrimUI Brick only. **Expected to work, not tested:** other Linux handhelds with Python 3 and
@@ -107,6 +107,17 @@ screen's CPU time halves on the GPU path and drops 3 to 5 times on the software 
 3 ms at most a frame. Details and every table: [docs/speed-and-battery.md](docs/speed-and-battery.md) and
 [bench/](bench/).
 
+**Native core.** The looks' full-frame pixel work can run in C (`brick_ui/native/`, one small library a machine,
+built with zig and shipped for aarch64, armv7hf and x86_64). The VFD finish on the software path drops from about
+34 to 20 ms a frame on the Brick. Where there is no library, brick-ui runs in Python as before;
+`brick_ui.native.status()` says which. Other hardware, one line from the repo:
+
+```
+zig cc -O3 -shared -fPIC -fno-sanitize=all -s -o brick_ui/native/_bui_native-<machine>.so brick_ui/native/_bui_native.c
+```
+
+See [docs/native.md](docs/native.md).
+
 ## Install
 
 brick-ui is not on PyPI. Each app keeps its own pinned copy of the `brick_ui` folder (see below), so the only
@@ -139,7 +150,8 @@ overwritten unless you pass `--force`. See [docs/vendoring.md](docs/vendoring.md
 - Features: [looks](docs/looks.md), [COLOUR](docs/colour.md), [DIMMER](docs/dimmer.md),
   [the settings file](docs/settings.md), [the Painter](docs/painter.md), [parts](docs/parts.md),
   [buttons](docs/inputs.md), [dots](docs/dots.md), [pictures](docs/pictures.md),
-  [frame pacing](docs/pacer.md), [glass](docs/glass.md), [speed and battery](docs/speed-and-battery.md).
+  [frame pacing](docs/pacer.md), [glass](docs/glass.md), [speed and battery](docs/speed-and-battery.md),
+  [the native core](docs/native.md).
 - [docs/api.md](docs/api.md): every public function and class.
 - [docs/cookbook.md](docs/cookbook.md): a list screen, a settings screen, a clear shell with
   partial frames, a screen streamed live, a new look, a new COLOUR.

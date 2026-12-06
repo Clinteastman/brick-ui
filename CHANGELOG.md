@@ -1,9 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 (December 2026)
 
 - `parts.settings(..., bottom=)`: where the rows must end, for an app that draws something under them (Tape
   Deck's mini bar). On a dot grid, rows that do not all fit above it with their help show only the chosen row's.
+
+## 0.6.0 (December 2026)
+
+- **Native core** (`brick_ui.native`, [docs/native.md](docs/native.md)): the looks' pixel work in C, one small
+  library a machine (`brick_ui/native/_bui_native-<machine>.so`), loaded with ctypes. First: the VFD finish on the
+  software path, in two passes over the frame instead of about eight (Brick: 34 ms to 20 ms a whole frame on one
+  core; at the 30 cap a VFD screen now holds 30 frames a second). Partial finishes on the C path come out exactly as
+  whole ones. The C glow is the reference: within 8 of 255 of the pygame one, about 1 on average.
+- Pure-Python fallback wherever there is no library, or a look's one-time self-check fails;
+  `native.status()` says which path is in use and it is logged once. `BRICK_UI_NATIVE` picks a file or `none`.
+- Libraries shipped for aarch64 (the Brick), armv7hf and x86_64 (Linux and Windows), built by
+  `tools/build_native.sh` with zig 0.17.0; a one-line build for other hardware in the README.
+- One thread by default; the Pacer tells the native core when a moving frame was late, and only then does it use
+  two (the Brick's cores share one clock, so more threads cost battery).
+- `tools/sync.py` copies the native core's source and libraries into an app's pinned copy.
 
 ## 0.5.2 (December 2026)
 

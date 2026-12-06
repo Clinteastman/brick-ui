@@ -27,14 +27,25 @@ SOURCE = REPO / "brick_ui"
 STAMP = "VENDORED.json"
 
 
+BINARY = (".so", ".dll")  # the native core's libraries: copied byte for byte
+NATIVE = ("*.c",) + tuple("*" + ext for ext in BINARY)  # in native/: its source and libraries go too
+
+
 def source_files(source: Path = SOURCE) -> dict[str, bytes]:
-    """The package's files to copy: every .py, by path relative to the package, LF line endings."""
+    """The package's files to copy: every .py, and the native core's source and libraries, by path relative to
+    the package; LF line endings for text."""
     out = {}
-    for path in sorted(source.rglob("*.py")):
+    paths = list(source.rglob("*.py")) + [p for pat in NATIVE for p in (source / "native").glob(pat)]
+    for path in sorted(paths):
         if "__pycache__" in path.parts:
             continue
-        out[path.relative_to(source).as_posix()] = lf(path.read_bytes())
+        out[path.relative_to(source).as_posix()] = as_copied(path.name, path.read_bytes())
     return out
+
+
+def as_copied(name: str, data: bytes) -> bytes:
+    """A file's bytes as copied and stamped: LF line endings for text, binaries as they are."""
+    return data if name.endswith(BINARY) else lf(data)
 
 
 def sha(data: bytes) -> str:
@@ -94,7 +105,7 @@ def edits(dest: Path) -> list[str]:
         path = dest / name
         if not path.is_file():
             out.append("gone: " + name)
-        elif sha(lf(path.read_bytes())) != digest:  # a CRLF checkout of the copy is not an edit
+        elif sha(as_copied(name, path.read_bytes())) != digest:  # a CRLF checkout of the copy is not an edit
             out.append("changed: " + name)
     for path in sorted(dest.rglob("*.py")):
         if "__pycache__" in path.parts:

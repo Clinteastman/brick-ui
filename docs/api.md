@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.5.2, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.6.1, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, 
                       pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.5.2"`.
+`brick_ui.__version__` is `"0.6.1"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -631,6 +631,21 @@ The 5 x 7 capitals, digits and punctuation.
   (`max(1, round(scale / grid))`: one dot at size 4, 30 px a letter and 35 px tall).
 - `GLYPHS`, `DOT_GLYPHS`, `SWAP`.
 
+## brick_ui.native
+
+The [native core](native.md): the looks' pixel work in C, used by the looks themselves. Apps only need `status()`.
+
+- `status()`: which path is in use, `"C (aarch64)"` or `"pure Python (why)"`. `log_status()` logs it once (INFO,
+  `brick_ui` logger).
+- `lib()`: the loaded library, or None. `machine()`: this machine's name as the libraries are named.
+  `library_path()`: the file looked for. `BRICK_UI_NATIVE` (a path, or `none`) overrides it.
+- `usable(kernel)`, `checked(kernel, check)`, `failed(kernel, why)`: whether a look may use its C, its self-check
+  run once, and turning it off when the check fails.
+- `threads()`: 1, or 2 while frames are late. `late(is_late)`: the Pacer calls it once a moving frame.
+- `fits(surface)`: 32 bits a pixel, no per-pixel alpha (what the C works on in place). `addr(surface)`: its
+  pixels' address. `difference(a, b)`: largest and mean RGB difference of two small surfaces.
+- `reset(env=None)`: load again (tests).
+
 ## Inside the looks
 
 You do not call these from an app. They are listed for people working on a look.
@@ -653,7 +668,8 @@ You do not call these from an app. They are listed for people working on a look.
   the wires' own light at this DIMMER step) and `ghost` (unlit segments, dimmed with the rest).
 - `light_level(rgb)`: how brightly a colour lights, and whether it is warm.
 - `phosphor(level, warm, light=1.0, lit=PHOSPHOR, accent=WARM)`: the colour a segment glows at a level.
-- `mesh_tile()`, `mesh_for(w, h)`: the hex mesh, made once a run.
+- `mesh_tile()`, `mesh_for(w, h)`: the hex mesh, made once a run. `mesh_rows()`: how many rows it takes to repeat.
+- `CHECK_MAX`, `CHECK_MEAN`: how far the native core's finish may be from the pygame one (its self-check and tests).
 - `tiled(tile, w, h)`: a tile repeated over w x h.
 - `glass_surface(w, h, glass=GLASS)`: the glass behind the segments.
 - `grow(onto, small, n)`: adds a small surface, made n times bigger, with its pixel centres lined up.
