@@ -353,6 +353,7 @@ vsync (every second refresh at 30 on 60 Hz).
 - `set_look(look)`: a new look; also wakes.
 - `timeout(moving=False)`: how long `events()` may wait, in seconds.
 - `synced()`: True when frames are paced to the screen's vsync.
+- `interval()`: seconds between moving frames (on a synced screen a whole number of refreshes: 2/60 at 30).
 
 Attributes: `look`, `fps`, `idle`, `screen`, `dirty`, `drawn` (frames allowed so far). See [pacer.md](pacer.md).
 
