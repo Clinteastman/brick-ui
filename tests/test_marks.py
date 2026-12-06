@@ -63,7 +63,7 @@ def shown_level(s, rect):
 
 def test_bright_lights_the_chosen_text_fully_and_draws_no_edge():
     s = pygame.Surface((W, H))
-    p = Painter(s, dm.DotMatrix())
+    p = Painter(s, dm.DotMatrix(mark="bright"))
     p.trace = []
     p.fill()
     p.chosen((40, 100, 400, 50), (255, 150, 30), 2)
@@ -83,7 +83,23 @@ def test_inverse_is_a_lit_bar_with_dark_letters():
     w = p.text(60, 110, "CHOSEN", 3, (242, 242, 242))
     assert s.get_at((45, 105))[:3] == (255, 255, 255)  # the bar
     letters = [s.get_at((x, y))[0] for x in range(60, 60 + w) for y in range(110, 135)]
-    assert 0 in letters and 255 in letters  # dark letters on it
+    assert 0 in letters and 255 in letters  # off letters on it
+
+
+def test_inverse_is_the_default_and_its_letters_are_off_a_dot_inside_the_bar():
+    s = pygame.Surface((W, H))
+    look = dm.DotMatrix()
+    assert look.mark == "inverse"
+    p = Painter(s, look)
+    p.fill()
+    p.chosen((40, 100, 400, 40), (255, 150, 30), 0)  # too low for its two lines: the bar grows
+    p.text(60, 100, "TITLE", 3)
+    p.text(60, 130, "SECOND LINE", 2)
+    bar = [y for y in range(90, 180) if s.get_at((45, y))[:3] == (255, 255, 255)]
+    assert bar[0] <= 95 and bar[-1] >= 159  # a dot over the first line and under the second
+    p.finish()
+    lit, off = s.get_at((47, 117))[:3], s.get_at((62, 102))[:3]
+    assert sum(off) <= sum(look.preset.gap) + 6 < sum(look.background()) < sum(lit)  # off: as dark as the gaps
 
 
 def test_other_looks_keep_the_edge():

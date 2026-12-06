@@ -166,15 +166,15 @@ class DotFinish(Finish):
         frame.blend_mode = NONE
         frame.draw(srcrect=self.area, dstrect=(0, 0, self.dots.width, self.dots.height))
         r.target = None
-        lit, unlit = dm.mid(look.preset.lit), dm.mid(look.preset.unlit)
+        lit, off = dm.mid(look.preset.lit), dm.mid(look.preset.gap)
         f = look.bright()
         r.draw_blend_mode = NONE
         r.draw_color = tuple(round(c * f) for c in look.preset.gap) + (255,)
         r.clear()  # the edge past the last whole dot is gap
-        r.draw_color = tuple(unlit) + (255,)
+        r.draw_color = tuple(off) + (255,)  # off; unlit is drawn a little above it (DotMatrix.unlit_drawn)
         r.fill_rect(self.area)
         self.dots.blend_mode = ADD
-        self.dots.color = tuple(max(0, c - u) for c, u in zip(lit, unlit))
+        self.dots.color = tuple(max(0, c - o) for c, o in zip(lit, off))
         self.dots.draw(dstrect=self.area)
         self.dots.color = (255, 255, 255)
         v = round(255 * f)

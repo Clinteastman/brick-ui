@@ -19,9 +19,12 @@
 - GPU: the dot-matrix finish takes the dots by nearest pixels, as the CPU does.
 - **The chosen thing without an edge** (Chris on the Brick: the edge round FM-1's chosen menu item covered letters).
   `Painter.chosen()` marks the chosen row, item or key; `parts` (home, list rows, settings, menu, item rows and
-  cards) and the keyboard use it. Plain and VFD draw the edge as before. Dot-matrix draws none: three steps of
-  text (chosen and the accent fully lit, white text 80%, dim text 60%) and the chosen text lights fully (mark
-  `"bright"`, the default), or `DotMatrix(mark="inverse")`: a lit bar with the text in dark dots. No edge or rule
+  cards) and the keyboard use it. Plain and VFD draw the edge as before. Dot-matrix draws none: the chosen thing
+  is a fully lit bar with its letters' dots fully off and a dot of bar round every line of text (mark
+  `"inverse"`, the default, Chris's pick; the bar grows to keep that dot). Off is new: as dark as the gaps, below
+  unlit, so the letters read; screens draw unlit a little above 0 (`DotMatrix.unlit_drawn()`). Or
+  `DotMatrix(mark="bright")`: three steps of text (chosen and the accent fully lit, white text 80%, dim text 60%)
+  and the chosen text lights fully. No edge or rule
   comes within a dot of text on any gallery screen (a test checks): chips on a dot grid lose their edge (outlined)
   or grow a dot round the word (filled, whose letters were cut before), notes move a dot clear of the hints' rule,
   and a card's foot a dot clear of its edge. Lines of small text in cards, open item rows and the keyboard's

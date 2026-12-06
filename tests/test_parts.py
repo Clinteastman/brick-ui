@@ -171,8 +171,9 @@ def test_picture_in_look_goes_through_the_look(screen):
     pic.fill((200, 40, 40))
     p = Painter(screen, looks.make("dotmatrix"))
     p.picture(pic, pygame.Rect(0, 0, 20, 20), in_look=True)
-    r, g, b = screen.get_at((10, 10))[:3]
-    assert r == g == b  # grey: the dot-matrix shows pictures in its own shades
+    shown = screen.get_at((10, 10))[:3]
+    grey = [(c - u) * 255 / (255 - u) for c, u in zip(shown, p.look.unlit_drawn())]
+    assert max(grey) - min(grey) < 2  # grey: the dot-matrix shows pictures in its own shades (black as unlit)
     assert not p.over
 
 

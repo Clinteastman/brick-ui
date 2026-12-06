@@ -100,11 +100,13 @@ class Painter:
             x, y = round(x / snap) * snap, round(y / snap) * snap
         if self._marks:
             at = pygame.Rect((x, y), surf.get_size())
-            for rect, dark in self._marks:
-                if rect.contains(at):
+            for i, (rect, dark) in enumerate(self._marks):
+                if rect.colliderect(at):
                     shown = self.look.marked(self.c(colour), dark)
                     if shown != self.c(colour):
                         surf = self.render(text, font, colour, shown)
+                    if dark:  # the bar grows to keep a dot of it round the letters
+                        self._marks[i] = (self._grow_bar(rect, at.inflate(2 * snap, 2 * snap)), dark)
                     break
         if self.trace is not None:
             self.trace.append(("text", pygame.Rect((x, y), surf.get_size()), text))
@@ -116,9 +118,10 @@ class Painter:
         """Marks the chosen row, item or key: in most looks an edge in colour, width px (none with width 0). Draw
         it before what goes inside.
 
-        The dot-matrix look draws no edge there (on the Brick it covered letters): its text inside rect lights fully
-        and the rest stays a step dimmer (mark "bright"), or rect is a lit bar with the text in dark dots (mark
-        "inverse"; bar=False for big parts with pictures, which stay "bright"). rest: the edge the parts not chosen
+        The dot-matrix look draws no edge there (on the Brick it covered letters): rect is a fully lit bar with the
+        text inside in dots fully off, grown to keep a dot round each line (mark "inverse", the default; bar=False
+        for big parts with pictures, which are marked "bright"), or its text lights fully and the rest stays a step
+        dimmer (mark "bright"). rest: the edge the parts not chosen
         get (a key's LINE box), drawn round this one too when the look draws no edge of its own."""
         rect = pygame.Rect(rect)
         mark = self.look.mark
@@ -134,6 +137,20 @@ class Painter:
         if rest is not None:
             self.rect(rest, rect, 2)
         self._marks.append((self._snapped(rect), False))
+
+    def _grow_bar(self, bar: pygame.Rect, room: pygame.Rect) -> pygame.Rect:
+        """The inverse bar grown to hold room too (a rectangle still): the new strips filled lit, what is on the bar
+        already left as it is."""
+        grown = bar.union(room)
+        if grown != bar:
+            lit = self.look.marked(self.c(INK), False)
+            for strip in (pygame.Rect(grown.x, grown.y, grown.w, bar.y - grown.y),
+                          pygame.Rect(grown.x, bar.bottom, grown.w, grown.bottom - bar.bottom),
+                          pygame.Rect(grown.x, bar.y, bar.x - grown.x, bar.h),
+                          pygame.Rect(bar.right, bar.y, grown.right - bar.right, bar.h)):
+                if strip.w > 0 and strip.h > 0:
+                    self.s.fill(lit, strip)
+        return grown
 
     def width(self, text: str, font: Letters | int | None = None) -> int:
         font = self.letters(font)

@@ -60,9 +60,10 @@ Shapes (every colour goes through the look):
   first, behind the shade.
 - `chosen(rect, colour=AMBER, width=2, rest=None, bar=True)`: marks the chosen row, item or key; draw it before
   what goes inside. Most looks draw an edge in `colour`, `width` px (none with 0). The dot-matrix look draws no edge
-  there (on the Brick it covered letters): with `look.mark` `"bright"` text inside lights fully and the rest of the
-  screen's text stays a step dimmer; with `"inverse"` rect is a lit bar with the text in dark dots (`bar=False`
-  for big parts with pictures, which stay bright). `rest`: the edge the others get (a key's `LINE` box), drawn
+  there (on the Brick it covered letters): with `look.mark` `"inverse"` (the default) rect is a fully lit bar
+  with the text inside in dots fully off, the bar growing to keep a dot round each line (`bar=False` for big parts
+  with pictures, which are marked bright instead); with `"bright"` text inside lights fully and the rest of the
+  screen's text stays a step dimmer. `rest`: the edge the others get (a key's `LINE` box), drawn
   round this one too where the look draws no edge. `p.chosen((x, y, w, h), AMBER, 2, rest=LINE)`
 - `trace`: None, or a list the Painter adds `("text", rect, text)`, `("edge", rect, width)` and `("fill", rect)`
   to as it draws (tests use it to check no edge comes within a dot of text).
@@ -656,7 +657,9 @@ You do not call these from an app. They are listed for people working on a look.
 ### brick_ui.looks.dotmatrix
 
 - `DotMatrix(dimmer, colour, pitch=PITCH, mark=None)`: the dot-matrix look, one dot every `pitch` px (4, 5 or 6;
-  5 is the agreed one). `mark`: `"bright"` (the default) or `"inverse"`, see `Painter.chosen()`. Adds `pitch`, `bright()` (the backlight at this DIMMER step, raised to keep contrast),
+  5 is the agreed one). `mark`: `"inverse"` (the default) or `"bright"`, see `Painter.chosen()`.
+  `unlit_drawn()`: how an unlit dot is drawn (a low level per channel); a drawn 0 is off, as dark as the gaps
+  (the inverse bar's letters). Adds `pitch`, `bright()` (the backlight at this DIMMER step, raised to keep contrast),
   `dot(level, f=None)` (the colour of a dot lit this much), `grid(size)` (dots across and down) and `area()` (the
   px the dots cover; the rest is gap).
 - `dot_level(rgb)`: how lit the dots for a colour are, 0 to 1.

@@ -9,7 +9,11 @@
 - A backlight 1.06 in the middle falling to 0.74 at the corners.
 - Three steps of text: the chosen thing and the accent fully lit, white text 80%, dim text 60% (lifted so it stays
   readable at every DIMMER step). The chosen row, item or key has no edge round it (on the Brick an edge covered
-  letters): its text lights fully ("bright"), or with mark="inverse" it is a lit bar with dark letters.
+  letters): it is a fully lit bar with its letters' dots fully off, a dot of bar round every line (mark "inverse",
+  the default), or with mark="bright" its text lights fully.
+- Off is darker than unlit: an unlit dot shows faintly, an off one is as dark as the gaps. Screens draw unlit
+  (the background) as a low level per channel (unlit_drawn()), so a drawn 0 is off; only the inverse bar's letters
+  use it.
 - The DIMMER dims the backlight, so everything (lit, unlit, gaps) dims by the same step.
 - Only what the real display could do: dots, a few shades. Colour pictures sit on top (Painter.picture).
 
@@ -34,7 +38,8 @@ BACKLIGHT_MID, BACKLIGHT_EDGE = 1.06, 0.16  # backlight = MID - EDGE x (dx^2 + d
 CORNER = 0.45  # how lit a dot's corner pixels are (dots of 4 px and more), so they look a little round
 TEXT_MAX = 0.8  # white text: a step under fully lit, which is for the chosen thing and the accent
 DIM_FLOOR = 0.6  # dim text (grey) lit at least this much, so it stays readable (3:1 in red at the top DIMMER)
-MARKS = ("bright", "inverse")  # how the chosen row, item or key is marked (Painter.chosen); the first is the default
+MARKS = ("inverse", "bright")  # how the chosen row, item or key is marked (Painter.chosen); the first is the default
+# (Chris on the Brick, Dec 2026: inverse)
 LIFT_FROM = 0.4  # greys from this brightness up are text and get the lift; darker ones are rules and marks
 
 
@@ -122,7 +127,6 @@ class DotMatrix(Look):
     title = "Dot-matrix"
     digits = "lines"
     snap = PITCH
-    ghost = (0, 0, 0)
     GRID = PITCH
     PRESETS = (
         Preset("blue", "Blue", (170, 240, 255), (170, 240, 255), unlit=(6, 24, 74), gap=(1, 4, 18)),
@@ -148,20 +152,33 @@ class DotMatrix(Look):
         self.mask = None
         self.back = None
         self._bright = (None, 1.0)
+        self._unlit = (None, (0, 0, 0))
         self._gap = (None, None)
         # kept between frames for partial finishes: the dots as drawn (grey) and in their finished colours
         self._dots = self._lit = None
 
+    def unlit_drawn(self) -> tuple:
+        """How an unlit dot is drawn (per channel, as the finish runs from off to lit): a drawn 0 is off."""
+        key = self.preset
+        if self._unlit[0] != key:
+            lit, unlit, off = mid(self.preset.lit), mid(self.preset.unlit), mid(self.preset.gap)
+            self._unlit = (key, tuple(round(255 * max(0, u - o) / max(1, c - o)) for c, u, o in zip(lit, unlit, off)))
+        return self._unlit[1]
+
     def map_colour(self, rgb: tuple) -> tuple:
-        v = round(255 * dot_level(rgb))
-        return (v, v, v)
+        level = dot_level(rgb)
+        return tuple(round(u + level * (255 - u)) for u in self.unlit_drawn())
+
+    @property
+    def ghost(self) -> tuple:
+        return self.unlit_drawn()  # unlit segments: unlit dots
 
     def marked(self, shown: tuple, dark: bool) -> tuple:
         """Text in the chosen thing: dark dots on the lit bar, or lit fully if it is text (white text and up; dim
         text stays dim)."""
         if dark:
-            return (0, 0, 0)
-        return (255, 255, 255) if shown[0] >= round(255 * dot_level((242, 242, 242))) else shown
+            return (0, 0, 0)  # off
+        return (255, 255, 255) if shown[0] >= self.colour((242, 242, 242))[0] else shown
 
     def bright(self) -> float:
         """How bright the backlight is at this DIMMER step: the step, raised if need be so every text role keeps
@@ -190,11 +207,17 @@ class DotMatrix(Look):
 
     def picture(self, img):
         """A PIL picture as part of the display: grey, 6 shades (picture_as_dots does dots properly)."""
+        from PIL import Image
+
         grey = img.convert("L").point(lambda v: round(v / 51) * 51)
-        return grey.convert("RGB")
+        return Image.merge("RGB", [grey.point(lambda v, u=u: round(u + v * (255 - u) / 255)) for u in self.unlit_drawn()])
 
     def surface(self, surf: pygame.Surface) -> pygame.Surface:
-        return pygame.transform.grayscale(surf.convert(24) if surf.get_bitsize() < 24 else surf)
+        out = pygame.transform.grayscale(surf.convert(24) if surf.get_bitsize() < 24 else surf)
+        u = self.unlit_drawn()
+        blend_fill(out, tuple(255 - c for c in u), pygame.BLEND_MULT)  # black is unlit, not off
+        blend_fill(out, u, pygame.BLEND_ADD)
+        return out
 
     def grid(self, size) -> tuple[int, int]:
         """Dots across and down for a screen size."""
@@ -260,11 +283,12 @@ class DotMatrix(Look):
         self._edge(s, rects)
 
     def _coloured(self, d: pygame.Rect) -> pygame.Surface:
-        """Dots d (in dots) in their colours: unlit to lit, the backlight and the DIMMER."""
-        lit, unlit = mid(self.preset.lit), mid(self.preset.unlit)
+        """Dots d (in dots) in their colours: off to lit (unlit is drawn a little above off), the backlight and the
+        DIMMER."""
+        lit, off = mid(self.preset.lit), mid(self.preset.gap)
         out = self._dots.subsurface(d).copy()
-        blend_fill(out, tuple(max(0, c - u) for c, u in zip(lit, unlit)), pygame.BLEND_MULT)
-        blend_fill(out, unlit, pygame.BLEND_ADD)
+        blend_fill(out, tuple(max(0, c - o) for c, o in zip(lit, off)), pygame.BLEND_MULT)
+        blend_fill(out, off, pygame.BLEND_ADD)
         out.blit(self.back, (0, 0), d, special_flags=pygame.BLEND_MULT)
         f = self.bright()
         if f < 1.0:

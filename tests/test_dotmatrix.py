@@ -15,12 +15,13 @@ W, H = 1024, 768
 def lit_cells(s, n, box):
     """(column, row) of the dots in box (px) drawn lit, checking each dot is all one colour."""
     out = set()
+    background = s.get_at((0, H - 1))[:3]  # the frame as drawn: dot-matrix draws unlit a little above 0
     x0, y0, x1, y1 = box
     for cy in range(y0 // n, y1 // n):
         for cx in range(x0 // n, x1 // n):
             px = {s.get_at((cx * n + dx, cy * n + dy))[:3] for dx in range(n) for dy in range(n)}
             assert len(px) == 1, ("half a dot drawn", cx, cy, px)
-            if px.pop() != (0, 0, 0):
+            if px.pop() != background:
                 out.add((cx, cy))
     return out
 
