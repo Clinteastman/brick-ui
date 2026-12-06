@@ -16,7 +16,8 @@ python tools/sync.py ../my-app --into vendor/brick_ui           # or a folder of
 The copy goes beside your app's `main.py` by default, so `from brick_ui import ...` works. With `--into
 vendor/brick_ui`, put `vendor/` on your app's import path.
 
-Only `.py` files are copied, with LF line endings. Files brick-ui no longer has are removed from the copy, but only
+The `.py` files are copied with LF line endings, and the [native core](native.md)'s source and libraries
+(`native/*.c`, `*.so`, `*.dll`) byte for byte. Files brick-ui no longer has are removed from the copy, but only
 the ones the last sync put there.
 
 ## VENDORED.json

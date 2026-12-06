@@ -1,6 +1,6 @@
 # brick-ui documentation
 
-These pages describe brick-ui 0.5.2. Start with the [main README](../README.md) for what it is and a quick start.
+These pages describe brick-ui 0.6.0. Start with the [main README](../README.md) for what it is and a quick start.
 
 ## Start here
 
@@ -27,6 +27,7 @@ These pages describe brick-ui 0.5.2. Start with the [main README](../README.md) 
 ## Making apps well
 
 - [speed-and-battery.md](speed-and-battery.md): what costs time and battery, and the rules that keep it low.
+- [native.md](native.md): the native core, the looks' pixel work in C: which path is in use, the libraries, building for other hardware.
 - [vendoring.md](vendoring.md): keeping a pinned copy of brick-ui in your app.
 - [design-rules.md](design-rules.md): the rules every look and every screen keeps.
 - [cookbook.md](cookbook.md): worked recipes: a list, settings, a clear shell with partial frames, a screen streamed live, a new look.
