@@ -25,7 +25,7 @@ import math
 
 import pygame
 
-from .base import DIMMER_TOP, TEXT_FROM, Look, Preset
+from .base import DIMMER_TOP, TEXT_FROM, Look, Preset, blend_fill
 
 PHOSPHOR = (110, 255, 225)
 WARM = (255, 120, 50)
@@ -237,9 +237,10 @@ class Vfd(Look):
             self.glow = self.make_glow(s)
         s.blit(self.glow, (0, 0), special_flags=pygame.BLEND_ADD)
         keep = round(255 * (1 - WIRE_DIM))
+        light = (self.wire_light(),) * 3
         for rect in self.wires:
-            s.fill((keep, keep, keep), rect, special_flags=pygame.BLEND_MULT)
-            s.fill((self.wire_light(),) * 3, rect, special_flags=pygame.BLEND_ADD)
+            blend_fill(s, (keep, keep, keep), pygame.BLEND_MULT, rect)
+            blend_fill(s, light, pygame.BLEND_ADD, rect)
 
     def make_glow(self, s: pygame.Surface) -> pygame.Surface:
         """The glow of a frame (already through the mesh) plus the glass, full size, to add to it."""
@@ -248,8 +249,8 @@ class Vfd(Look):
         near = pygame.transform.smoothscale(half, (w // NEAR_SHRINK, h // NEAR_SHRINK))
         far = pygame.transform.smoothscale(near, (max(1, w // FAR_SHRINK), max(1, h // FAR_SHRINK)))
         v1, v2 = round(255 * NEAR_GLOW), round(255 * FAR_GLOW)
-        near.fill((v1, v1, v1), special_flags=pygame.BLEND_MULT)
-        far.fill((v2, v2, v2), special_flags=pygame.BLEND_MULT)
+        blend_fill(near, (v1, v1, v1), pygame.BLEND_MULT)
+        blend_fill(far, (v2, v2, v2), pygame.BLEND_MULT)
         grow(near, far, FAR_SHRINK // NEAR_SHRINK)
         near.blit(self.glass, (0, 0), special_flags=pygame.BLEND_ADD)
         half = pygame.Surface((w // 2, h // 2))  # smooth to half size; nearest the last 2x (4x showed steps)

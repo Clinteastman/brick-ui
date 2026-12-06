@@ -168,6 +168,8 @@ What the Painter draws on top of the look (`p.over`). Each has `soft(surface)` (
 - `next_look(name)`: the next ready look, round to the first.
 - `next_dimmer(step)`: the next DIMMER step, round from 4 back to 1.
 - `combinations()`: yields every `(look, colour, dimmer)`.
+- `blend_fill(surf, colour, flags, rect=None)`: like `surf.fill(colour, rect, special_flags=flags)`, done as a blit of a
+  kept solid surface (a blended fill is about 8 times slower than a blended blit on the Brick).
 - `contrast(a, b, flare=WCAG_FLARE)`: the WCAG contrast ratio of two colours, 1 to 21. `flare` is the room's
   light on the screen: `WCAG_FLARE` (0.05, a lit room) or `DARK_FLARE` (0.005, a dark room, for the lower DIMMER
   steps). `looks.contrast(INK, BG)`

@@ -71,6 +71,25 @@ def luminance(rgb) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+_SOLID: dict = {}
+
+
+def blend_fill(surf: pygame.Surface, colour, flags: int, rect=None) -> None:
+    """surf.fill(colour, rect, special_flags=flags), done as a blit of a kept surface of that colour: on the
+    Brick's CPU a blended fill is about 8 times slower than a blended blit (256 x 192: 3.4 ms against 0.4)."""
+    rect = surf.get_rect() if rect is None else pygame.Rect(rect).clip(surf.get_rect())
+    if rect.w <= 0 or rect.h <= 0:
+        return
+    key = (rect.size, tuple(colour))
+    solid = _SOLID.get(key)
+    if solid is None:
+        if len(_SOLID) > 64:
+            _SOLID.clear()
+        solid = _SOLID[key] = pygame.Surface(rect.size)
+        solid.fill(colour)
+    surf.blit(solid, rect, special_flags=flags)
+
+
 def contrast(a, b, flare: float = WCAG_FLARE) -> float:
     """The WCAG contrast ratio of two colours, 1 to 21. flare: the room's light on the screen (DARK_FLARE for a
     dark room)."""

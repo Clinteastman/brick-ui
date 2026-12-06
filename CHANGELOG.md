@@ -9,6 +9,10 @@
   second refresh of a 60 Hz panel, evenly spaced, with no judder even when the panel runs at 59.7 or 60.3 Hz or
   frames take very different times (a quick frame's present is held for its own vsync).
   `Screen` gains `refresh`, `shown_at`, `ready_at` and `hold_until`; `screen.refresh_rate()` and `pacer.synced()` are new.
+- **Dot-matrix and VFD faster on the CPU**: blended `fill()`s are done as blits of a kept solid surface
+  (`looks.base.blend_fill`; on the Brick a blended fill is about 8 times slower than a blended blit), and the
+  dot-matrix gaps are one alpha blend instead of a multiply and an add. On the Brick the dot-matrix finish went from
+  43.5 to 32.9 ms (faster than 0.3.0 too), VFD from 17.7 to 16.1 ms.
 - **Cheaper frames**: still line pictures are drawn once and kept (a tight colour-keyed copy, fast to blit on the
   Brick); the VFD's GPU finish draws its wires as two textures instead of two fills per wire, and redoes its glow
   every third frame (or at once after `look.changed()`), as the CPU finish does.

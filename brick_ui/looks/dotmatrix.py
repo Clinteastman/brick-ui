@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import pygame
 
-from .base import DIMMER_TOP, NEEDS, READABLE, ROLES, Look, Preset, contrast
+from .base import DIMMER_TOP, NEEDS, READABLE, ROLES, Look, Preset, blend_fill, contrast
 
 PITCH = 4  # screen px per dot
 GLOW = 0.175  # the glow of lit dots, in the lit colour, added after the dots are coloured
@@ -184,27 +184,41 @@ class DotMatrix(Look):
         dots = pygame.transform.smoothscale(pygame.transform.scale(s, (w // 2, h // 2)), (dw, dh))
         glow = pygame.transform.smoothscale(dots, (dw // 2, dh // 2))
         lit, unlit = mid(self.preset.lit), mid(self.preset.unlit)
-        glow.fill(tuple(round(c * GLOW) for c in lit), special_flags=pygame.BLEND_MULT)
+        blend_fill(glow, tuple(round(c * GLOW) for c in lit), pygame.BLEND_MULT)
         f = self.bright()
-        dots.fill(tuple(max(0, c - u) for c, u in zip(lit, unlit)), special_flags=pygame.BLEND_MULT)
-        dots.fill(unlit, special_flags=pygame.BLEND_ADD)
+        blend_fill(dots, tuple(max(0, c - u) for c, u in zip(lit, unlit)), pygame.BLEND_MULT)
+        blend_fill(dots, unlit, pygame.BLEND_ADD)
         from .vfd import grow
 
         grow(dots, glow, 2)  # after the colour, so the brightest dots go past lit
         dots.blit(self.back, (0, 0), special_flags=pygame.BLEND_MULT)
         if f < 1.0:
             v = round(255 * f)
-            dots.fill((v, v, v), special_flags=pygame.BLEND_MULT)
+            blend_fill(dots, (v, v, v), pygame.BLEND_MULT)
         pygame.transform.scale(dots, (w, h), s)
-        s.blit(self.mask, (0, 0), special_flags=pygame.BLEND_MULT)
         gap = tuple(round(c * f) for c in self.preset.gap)
         if any(gap):
-            s.blit(self._gap_layer(gap), (0, 0), special_flags=pygame.BLEND_ADD)
+            # dots x cover + gap colour x (1 - cover) is an alpha blend of the gap colour, alpha 1 - cover: one
+            # pass over the frame instead of two (on the Brick 10 ms against 7.5 + 6 for multiply and add)
+            s.blit(self._gap_layer(gap), (0, 0))
+        else:
+            s.blit(self.mask, (0, 0), special_flags=pygame.BLEND_MULT)
 
     def _gap_layer(self, gap) -> pygame.Surface:
-        """The gaps in their colour, full size, made once per gap colour (COLOUR and DIMMER)."""
+        """The gap colour with alpha = how much of each pixel is gap, full size, to blend over the dots; made once
+        per gap colour (COLOUR and DIMMER)."""
         if self._gap[0] != (gap, self._size):
-            layer = self.gaps.copy()
-            layer.fill(gap, special_flags=pygame.BLEND_MULT)
+            w, h = self._size
+            tile = pygame.Surface((PITCH, PITCH), pygame.SRCALPHA, 32)
+            for ty, row in enumerate(dot_cover()):
+                for tx, c in enumerate(row):
+                    tile.set_at((tx, ty), gap + (round(255 * (1 - c)),))
+            # tiled by copying (BLEND_RGBA_MAX onto clear pixels), not blending, so the alpha is kept as it is
+            strip = pygame.Surface((w, PITCH), pygame.SRCALPHA, 32)
+            for x in range(0, w, PITCH):
+                strip.blit(tile, (x, 0), special_flags=pygame.BLEND_RGBA_MAX)
+            layer = pygame.Surface((w, h), pygame.SRCALPHA, 32)
+            for y in range(0, h, PITCH):
+                layer.blit(strip, (0, y), special_flags=pygame.BLEND_RGBA_MAX)
             self._gap = ((gap, self._size), layer)
         return self._gap[1]
