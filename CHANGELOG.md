@@ -11,6 +11,10 @@
 - **Cheaper frames**: still line pictures are drawn once and kept (a tight colour-keyed copy, fast to blit on the
   Brick); the VFD's GPU finish draws its wires as two textures instead of two fills per wire, and redoes its glow
   every third frame (or at once after `look.changed()`), as the CPU finish does.
+- **Fixes**: `p.picture()` of a surface with alpha no longer fails on the GPU path (no display mode there, so
+  no `convert_alpha()`); apps load pictures with `screen.ready(surf)` instead. `footer()` never draws a hint cut
+  off: it tightens the gap, then drops hints from the end. The row picture placeholder spaces its two lines by the
+  look's own letter height (they overlapped under dot-matrix).
 - **Bench**: `tools/bench.py --capped [--fps N]` runs each look and screen at the cap and gives ms a frame, CPU %
   and the spacing of frames.
 

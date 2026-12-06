@@ -253,20 +253,31 @@ class Painter:
         """Button hints after a rule: the button in white, what it does in DIM. "hold:a" is "HOLD A"; "logo"
         draws the logo mark; an empty button shows the words alone."""
         self.rule(FOOT_RULE)
-        x = LEFT
+        parts = []  # (button name or "logo", what, width of the button part, width of the words)
         for button, what in hints:
             key = button.replace("hold:", "")
             if key == "logo":
-                x += self.logo(x, FOOT) + 12
-            else:
-                name = BUTTON_NAMES.get(key, key.upper())
-                if button.startswith("hold:"):
-                    name = "HOLD " + name
-                if name:
-                    x += self.text(x, FOOT, name, self.small, INK, middle=True) + 12
-            x += self.text(x, FOOT, what, self.small, DIM, middle=True) + 26
-            if x > RIGHT - 40:
+                parts.append(("logo", what, 18 + 12, self.width(what, self.small)))
+                continue
+            name = BUTTON_NAMES.get(key, key.upper())
+            if button.startswith("hold:"):
+                name = "HOLD " + name
+            parts.append((name, what, self.width(name, self.small) + 12 if name else 0, self.width(what, self.small)))
+        # all of them with the usual gap if they fit, else a tighter gap, else as many as fit (never one cut off)
+        gap = 26
+        if LEFT + sum(b + w for _n, _w, b, w in parts) + gap * (len(parts) - 1) > RIGHT:
+            gap = 16
+        x = LEFT
+        for name, what, bw, ww in parts:
+            if x + bw + ww > RIGHT:
                 break
+            if name == "logo":
+                self.logo(x, FOOT)
+            elif name:
+                self.text(x, FOOT, name, self.small, INK, middle=True)
+            x += bw
+            self.text(x, FOOT, what, self.small, DIM, middle=True)
+            x += ww + gap
 
     def scrollbar(self, x: int, y: int, height: int, top: int, shown: int, total: int) -> None:
         if total > shown:
@@ -306,6 +317,15 @@ def forget_picture(img=None) -> None:
         del _PICTURES[key]
 
 
+def ready(surf: pygame.Surface) -> pygame.Surface:
+    """A surface in a layout quick to draw: convert_alpha() (or convert()) when a display mode is set. On the GPU
+    path there is none (convert() would fail), so it is made 32-bit ARGB, the frame's own layout."""
+    alpha = surf.get_alpha() is not None or surf.get_flags() & pygame.SRCALPHA
+    if pygame.display.get_init() and pygame.display.get_surface() is not None:
+        return surf.convert_alpha() if alpha else surf.convert()
+    return surf.convert(pygame.Surface((1, 1), pygame.SRCALPHA, 32))
+
+
 def picture_surface(img, w: int, h: int, look: _looks.Look | None = None) -> pygame.Surface:
     """A PIL image or pygame surface as a surface no bigger than w x h, in the look, kept for the next frame."""
     look = look or _looks.Look()
@@ -318,7 +338,7 @@ def picture_surface(img, w: int, h: int, look: _looks.Look | None = None) -> pyg
             iw, ih = img.get_size()
             scale = min(w / iw, h / ih)
             size = (max(1, int(iw * scale)), max(1, int(ih * scale)))
-            small = pygame.transform.smoothscale(img.convert_alpha() if img.get_alpha() else img, size) \
+            small = pygame.transform.smoothscale(ready(img) if img.get_alpha() else img, size) \
                 if size != (iw, ih) else img
             surf = look.surface(small)
         else:
@@ -331,4 +351,5 @@ def picture_surface(img, w: int, h: int, look: _looks.Look | None = None) -> pyg
     return kept[1]
 
 
-__all__ = ["BUTTON_NAMES", "H", "Painter", "W", "forget_picture", "picture_surface", "steps", "trail_width"]
+__all__ = ["BUTTON_NAMES", "H", "Painter", "W", "forget_picture", "picture_surface", "ready", "steps",
+           "trail_width"]

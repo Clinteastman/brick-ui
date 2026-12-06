@@ -65,7 +65,8 @@ Keep state in your own variables or objects. Each frame draws the whole screen a
 - **End every frame with `p.finish()`**, then `pygame.display.flip()`. Not `look.finish()`.
 - **Or open the screen with `Screen.open()` and end every frame with `screen.show(p)`** instead (no `p.finish()`, no
   `flip()`). It does the look on the GPU when there is one, about 2 to 3 times faster for VFD and dot-matrix on the
-  Brick, and falls back to the CPU by itself. Draw on `screen.surface`.
+  Brick, and falls back to the CPU by itself. Draw on `screen.surface`. Load pictures with `screen.ready(surf)`, not
+  `convert_alpha()` (that fails on the GPU path: there is no display mode).
 - **Draw with the house palette** from `brick_ui.style`: `INK` text, `DIM` second lines and help, `AMBER` the one
   accent (chosen item, titles, values that are on, warnings), `LINE` rules, `BG` black.
 - **Use the parts** (`parts.list_rows`, `parts.settings`, `parts.menu`, `parts.question`, `parts.toast`,

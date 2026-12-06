@@ -5,7 +5,7 @@ import gallery
 from brick_ui import Hold, KeyboardState, Painter, looks, parts, pictures, style
 from brick_ui.keyboard import CANCEL, DONE
 from brick_ui.parts import Chip, Row
-from brick_ui.style import AMBER, H, INK, LEFT, RIGHT, W
+from brick_ui.style import AMBER, FOOT_RULE, H, INK, LEFT, RIGHT, W
 
 
 @pytest.mark.parametrize("look", looks.READY)
@@ -276,3 +276,28 @@ def test_vfd_set_colour_keeps_the_glass_when_the_colour_is_the_same():
     other = [n for n in look.colours() if n != look.preset.name][0]
     look.set_colour(other)
     assert look.glass is not glass
+
+
+@pytest.mark.parametrize("name", ["plain", "vfd", "dotmatrix"])
+def test_footer_never_cuts_a_hint(name):
+    """A row of hints too long for the screen keeps each hint whole: a tighter gap first, then drop from the end."""
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make(name))
+    hints = [("a", "Pause"), ("l", "Back"), ("r", "Next"), ("b", "Tapes"), ("y", "Search"), ("x", "Speakers"),
+             ("start", "Options"), ("", "Like")]
+    p.footer(hints)
+    band = s.subsurface((0, FOOT_RULE + 4, W, H - FOOT_RULE - 4))
+    bg = band.get_at((W - 1, 10))
+    drawn_to = max(x for x in range(W) for y in range(0, band.get_height(), 2) if band.get_at((x, y)) != bg)
+    assert drawn_to <= RIGHT
+
+
+@pytest.mark.parametrize("name", ["plain", "dotmatrix"])
+def test_row_placeholder_lines_do_not_overlap(name):
+    s = pygame.Surface((W, H))
+    p = Painter(s, looks.make(name))
+    seen = []
+    p.text = lambda x, y, text, font=None, *a, **k: seen.append((y, p.letters(font).get_height())) or 0
+    parts.thumb(p, parts.Item(name="SAMPLE SYNTH"), pygame.Rect(40, 100, parts.THUMB_W, parts.THUMB_H))
+    for (y0, h0), (y1, _h1) in zip(seen, seen[1:]):
+        assert y1 >= y0 + h0 + 4  # a gap between the lines, not just touching

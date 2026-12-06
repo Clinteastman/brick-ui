@@ -95,6 +95,7 @@ The frame every screen shares:
 
 - `steps(p, trail, step)`: the step trail on the title line. `header(step=...)` calls it.
 - `trail_width(p, trail)`: how wide the trail is.
+- `ready(surf)`: `convert_alpha()` (or `convert()`) when a display mode is set, else 32-bit ARGB (the GPU path).
 - `picture_surface(img, w, h, look=None)`: the picture as a surface no bigger than w x h, in the look, kept for the
   next frame. `p.picture()` uses it.
 - `forget_picture(img=None)`: drop a kept picture (one redrawn in place), or all of them.
@@ -121,6 +122,8 @@ screen.show(p)                              # instead of p.finish() and pygame.d
 - `show(p, changed=None)`: finish and show the frame. `changed`: a list of rects that changed, if known; on the
   GPU path only those are sent (a 100-row strip costs 0.8 ms on the Brick, the whole frame 2.9 ms).
 - `compose(p, changed=None)`: `show()` without the present, for tests.
+- `ready(surf)`: a loaded picture in a layout quick to draw. Use it instead of `convert_alpha()`, which fails on
+  the GPU path (there is no display mode there).
 - `texture_of(surf)`: the kept GPU texture of a surface drawn on top. `forget(surf=None)`: drop it after its
   pixels changed in place.
 - `grab()`: what is on the screen, as a surface (slow on the GPU path; for tests and screenshots).

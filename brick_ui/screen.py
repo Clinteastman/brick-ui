@@ -184,6 +184,13 @@ class Screen:
             got = self._pictures[id(surf)] = (surf, t)
         return got[1]
 
+    def ready(self, surf: pygame.Surface) -> pygame.Surface:
+        """A loaded picture in a layout quick to draw on this screen. Use it instead of convert_alpha(), which
+        fails on the GPU path (there is no display mode there)."""
+        from .painter import ready
+
+        return ready(surf)
+
     def texture_of(self, surf):
         """The GPU texture of a surface drawn on top of the look, kept while the same surface comes again."""
         return self._picture(surf, True)
