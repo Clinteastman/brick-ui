@@ -182,3 +182,25 @@ def test_gpu_frames_clear_the_chosen_marks():
         assert shown[0] is True and shown[-1] is False
     finally:
         screen.close()
+
+
+def overlapping_text(trace):
+    """Pairs of texts drawn over each other (a box over the screen hides what was under it)."""
+    texts, out = [], []
+    for kind, rect, *rest in trace:
+        if kind == "fill":
+            texts = [(r, t) for r, t in texts if not rect.colliderect(r)]
+        elif kind == "text":
+            out += [(t, rest[0]) for r, t in texts if r.colliderect(rect)]
+            texts.append((rect, rest[0]))
+    return out
+
+
+@pytest.mark.parametrize("pitch", dm.PITCHES)
+@pytest.mark.parametrize("scene", sorted(gallery.SCENES))
+def test_no_text_drawn_over_text_at_any_pitch(scene, pitch):
+    p = Painter(pygame.Surface((W, H)), dm.DotMatrix(pitch=pitch))
+    p.trace = []
+    p.fill()
+    gallery.SCENES[scene](p)
+    assert overlapping_text(p.trace) == []

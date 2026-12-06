@@ -5,7 +5,7 @@ On a dot grid (the dot-matrix look, grid = 5 px a dot) a letter pixel must cover
 lit and the letters turn to mush. So on a grid:
 - sizes 2 and 3 (small and body) use a 3 by 5 alphabet (DOT_GLYPHS), one dot a pixel: 4 dots a letter, 5 tall;
 - sizes 4 and up use the 5 by 7 alphabet with each letter pixel max(1, round(size / grid)) dots square: one dot at
-  size 4 on a 4, 5 or 6 px grid (6 dots a letter, 7 tall), two at size 8 on a 4 or 5 px grid.
+  size 4 on a 4 or 5 px grid (6 dots a letter, 7 tall), two at size 8 on a 4 or 5 px grid.
 """
 
 import unicodedata

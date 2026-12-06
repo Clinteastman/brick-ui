@@ -656,8 +656,8 @@ You do not call these from an app. They are listed for people working on a look.
 
 ### brick_ui.looks.dotmatrix
 
-- `DotMatrix(dimmer, colour, pitch=PITCH, mark=None)`: the dot-matrix look, one dot every `pitch` px (4, 5 or 6;
-  5 is the agreed one). `mark`: `"inverse"` (the default) or `"bright"`, see `Painter.chosen()`.
+- `DotMatrix(dimmer, colour, pitch=PITCH, mark=None)`: the dot-matrix look, one dot every `pitch` px (4 or 5;
+  5 is the agreed one; not 6, whose taller letters run into each other). `mark`: `"inverse"` (the default) or `"bright"`, see `Painter.chosen()`.
   `unlit_drawn()`: how an unlit dot is drawn (a low level per channel); a drawn 0 is off, as dark as the gaps
   (the inverse bar's letters). Adds `pitch`, `bright()` (the backlight at this DIMMER step, raised to keep contrast),
   `dot(level, f=None)` (the colour of a dot lit this much), `grid(size)` (dots across and down) and `area()` (the

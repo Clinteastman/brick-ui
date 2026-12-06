@@ -87,6 +87,8 @@ def test_the_edge_past_the_last_dot_is_gap():
 def test_only_the_agreed_pitches():
     with pytest.raises(ValueError):
         dm.DotMatrix(pitch=3)
+    with pytest.raises(ValueError):
+        dm.DotMatrix(pitch=6)  # tried in the mock-ups; its taller letters run into each other
 
 
 @pytest.mark.parametrize("pitch", dm.PITCHES)

@@ -2,7 +2,8 @@
 
 - One dot every 5 px: 204 x 153 dots on the Brick. The Brick's screen is about 400 ppi, so at 4 px with soft
   edges the dots ran together and the screen read as flat blue. 5 px dots with a hard dark gap read as dots
-  (mock-ups in Dec 2026; 4 and 6 px were tried too, and pitch= still takes them).
+  (mock-ups in Dec 2026; 4 and 6 px were tried too; pitch= still takes 4, not 6: the layouts assume letters
+  no taller than 5 px dots).
 - Each dot is a square of 4 px with a 1 px dark gap (DOT_SIZE), its corners half lit. No glow: light stays in its
   own dot, as on a real LCD.
 - Deep blue: lit (170, 240, 255), unlit (6, 24, 74), gap (1, 4, 18). Unlit dots stay faintly visible.
@@ -32,8 +33,8 @@ from .. import areas
 from .base import DIMMER_TOP, NEEDS, READABLE, ROLES, Look, Preset, blend_fill, contrast
 
 PITCH = 5  # screen px per dot
-PITCHES = (4, 5, 6)  # the pitches the look takes (the mock-ups); PITCH is the agreed one
-DOT_SIZE = {4: 3, 5: 4, 6: 4}  # px of each dot that light, by pitch; the rest is the dark gap
+PITCHES = (4, 5)  # the pitches the look takes; PITCH is the agreed one (6 px letters run into each other)
+DOT_SIZE = {4: 3, 5: 4}  # px of each dot that light, by pitch; the rest is the dark gap
 BACKLIGHT_MID, BACKLIGHT_EDGE = 1.06, 0.16  # backlight = MID - EDGE x (dx^2 + dy^2), dx and dy -1..1
 CORNER = 0.45  # how lit a dot's corner pixels are (dots of 4 px and more), so they look a little round
 TEXT_MAX = 0.8  # white text: a step under fully lit, which is for the chosen thing and the accent
