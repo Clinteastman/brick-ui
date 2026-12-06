@@ -222,8 +222,9 @@ def live_frame_ui(p: Painter) -> None:
     p.footer([("b", "Back")])
 
 
-def time_live(screen, look_name: str, way: str, frames: int, flip: bool) -> dict:
-    """One look, the stand-in (way "stand-in") or LivePicture ("live"), for frames frames."""
+def time_live(screen, look_name: str, way: str, frames: int, flip: bool, fps: float = 30) -> dict:
+    """One look, the stand-in (way "stand-in") or LivePicture ("live"), for frames frames, started at most fps a
+    second (as the Pacer would), so CPU % is what the app costs at that cap."""
     import random
 
     from brick_ui import LivePicture
@@ -238,7 +239,11 @@ def time_live(screen, look_name: str, way: str, frames: int, flip: bool) -> dict
     big = pygame.Surface(LIVE_BOX.size)
     lp = LivePicture(pic)
     whole, cpu, uploads = [], [], []
+    w0 = c_0 = None
     for n in range(frames + 3):
+        if n == 3:
+            w0, c_0 = time.perf_counter(), time.process_time()
+        due = time.perf_counter() + 1 / fps
         rects = live_changes(pic, rng)
         t0, c0 = time.perf_counter(), time.process_time()
         if way == "live":
@@ -271,18 +276,23 @@ def time_live(screen, look_name: str, way: str, frames: int, flip: bool) -> dict
                 uploads.append(lp.uploads - before)
         if shown is not None or flip:
             pygame.event.pump()
-    return {"median": statistics.median(whole), "p95": p95(whole), "cpu": statistics.mean(cpu),
+        wait = due - time.perf_counter()
+        if wait > 0:
+            time.sleep(wait)
+    load = (time.process_time() - c_0) / (time.perf_counter() - w0) * 100
+    return {"median": statistics.median(whole), "p95": p95(whole), "cpu": statistics.mean(cpu), "load": load,
             "uploads": statistics.mean(uploads) if uploads else None}
 
 
-def bench_live(screen, frames: int, flip: bool) -> list[str]:
-    lines = ["| Look | Way | Median | p95 | CPU | Uploads a frame |", "|---|---|---|---|---|---|"]
+def bench_live(screen, frames: int, flip: bool, fps: float = 30) -> list[str]:
+    lines = ["| Look | Way | Median | p95 | CPU ms | CPU % | Uploads a frame |", "|---|---|---|---|---|---|---|"]
     print(lines[0], flush=True)
     for name in looks.READY:
         for way in ("stand-in", "live"):
-            r = time_live(screen, name, way, frames, flip)
-            row = "| %s | %s | %.1f | %.1f | %.1f | %s |" % (name, way, r["median"], r["p95"], r["cpu"],
-                                                           "-" if r["uploads"] is None else "%.1f" % r["uploads"])
+            r = time_live(screen, name, way, frames, flip, fps)
+            row = "| %s | %s | %.1f | %.1f | %.1f | %.0f | %s |" % (
+                name, way, r["median"], r["p95"], r["cpu"], r["load"],
+                "-" if r["uploads"] is None else "%.1f" % r["uploads"])
             lines.append(row)
             print(row, flush=True)
     return lines
@@ -593,10 +603,11 @@ def main(argv=None) -> int:
                 lines.append(row)
                 print(row, flush=True)
     elif opts.live:
-        lines += ["A 240 x 240 picture at 720 x 720, about 12 changed rects a frame. ms a frame (draw + show), median",
-                  "and p95; CPU: this process's CPU ms a frame (mean); uploads: texture uploads a frame (GPU path).",
-                  ""]
-        lines += bench_live(screen, opts.frames, flip)
+        fps = opts.fps or 30
+        lines += ["A 240 x 240 picture at 720 x 720, about 12 changed rects a frame, at most %g frames a second." % fps,
+                  "ms a frame (draw + show), median and p95; CPU ms: this process's CPU ms a frame (mean); CPU %: its",
+                  "CPU time over wall time at that cap; uploads: texture uploads a frame (GPU path).", ""]
+        lines += bench_live(screen, opts.frames, flip, fps)
     elif opts.glass:
         lines += ["Glass at %d x %d, baked at most %.1f ms a frame. Make: Glass() once per shell. Frames: how many"
                   % (TAPE + (opts.budget,)),

@@ -59,7 +59,7 @@ def main() -> None:
     live = LivePicture(dev)  # once
 
     start = time.monotonic()
-    whole = True
+    whole = True  # the first frame is drawn whole
     turns, running = 0, True
     while running:
         now = time.monotonic()
@@ -72,6 +72,7 @@ def main() -> None:
                 look = display.apply(look)
                 p.look = look
                 pacer.set_look(look)
+                whole = True  # a new DIMMER: draw the whole frame (colours are mapped as they are drawn)
         if pacer.due(moving=True):
             live.changed(device_frame(dev, now - start))  # only what changed, in the device's own px
             if whole:
