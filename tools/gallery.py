@@ -138,7 +138,8 @@ def scene_grid(p: Painter) -> None:
     colours = [(200, 60, 50), (40, 110, 190), (230, 190, 60), (60, 150, 90), (150, 80, 170), (230, 120, 40)]
     pics = [Pic("Random", picture="refresh"), Pic("Original", picture="reels")]
     pics += [Pic(name, image=shell(colours[i % 6])) for i, name in enumerate(
-        ["Ferro", "Chrome", "Metal", "Red", "Blue", "Gold", "Clear", "Black", "Mint", "Rose", "Steel", "Sun",
+        ["Ferro", "Chrome", "Metal window", "Smoked label", "Tinted oval", "Gold", "Clear", "Black", "Mint", "Rose",
+         "Steel", "Sun",
          "Night", "Sky", "Moss", "Plum"])]
     parts.picture_grid(p, pics, 3, cols=4, rows=2)
     p.footer([("a", "Pick"), ("b", "Back")])

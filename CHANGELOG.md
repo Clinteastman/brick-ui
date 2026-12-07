@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 (December 2026)
+
+- `parts.picture_grid`: a name too wide for its tile goes on two lines, broken at spaces, instead of being cut
+  with "..." (Tape Deck's tape picker: at 5 x 4 a dot-matrix tile holds about 8 letters a line). When any name
+  needs two lines, every tile keeps room for two, so the pictures stay one size (smaller: the second line comes
+  off the picture). "..." is left only for a single word too wide for the tile.
+
 ## 0.7.0 (December 2026)
 
 - **A grid of pictures to pick from** (Tape Deck's tape picker): `parts.Pic(label, image=None, picture="",
