@@ -79,8 +79,9 @@ An item's picture is shown in true colours, on top of the look (see [pictures.md
 - `Pic(label, image=None, picture="", colour=AMBER, data=None)`: one tile. `image` is a PIL image or pygame
   surface, fitted to the tile in true colours; with none, the line picture named `picture` is drawn.
 - `parts.picture_grid(p, pics, sel, cols=6, rows=3, top=TOP, bottom=BOTTOM, t=0.0)`: the tiles a page at a time,
-  each name small under its picture, the chosen tile edged in its colour. "1 of 3" bottom right when there is
-  more than one page.
+  each name small under its picture, the chosen tile edged in its colour. A name too wide for one line goes on
+  two, broken at spaces (then every tile keeps room for two lines, so the pictures stay one size); only a word
+  too wide for the tile is cut with "...". "1 of 3" bottom right when there is more than one page.
 - `parts.grid_move(sel, n, cols, button)`: the new `sel` for "left", "right", "up" or "down". Left and right step
   one tile and go on round the ends of rows; up and down move a row and stop at the first and last tile.
 

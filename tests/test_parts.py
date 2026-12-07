@@ -323,15 +323,48 @@ def test_picture_grid_pages_and_names_fit(screen, monkeypatch, look):
     monkeypatch.setattr(p, "text", text)
     parts.picture_grid(p, pics, 9, cols=4, rows=2)
     names = texts[:-1]
-    assert len(names) == 8 and texts[-1][0] == "2 of 3"
+    assert len(names) == 8 * 2 and texts[-1][0] == "2 of 3"  # long names on two lines
     cw = (RIGHT - LEFT - 16 * 3) // 4
     for words, box in names:
         assert box.w <= cw and LEFT <= box.left and box.right <= RIGHT
     assert all(box.bottom <= style.BOTTOM - 30 for _w, box in names)  # clear of the page count
     texts.clear()
     parts.picture_grid(p, pics[:6], 2, cols=6, rows=3)
-    assert len(texts) == 6 and not any(" of " in w for w, _b in texts)
+    assert len(texts) == 2 + 4 * 2 and not any(" of " in w for w, _b in texts)
     parts.picture_grid(p, [], 0)
+
+
+@pytest.mark.parametrize("look", looks.READY)
+def test_picture_grid_names_whole_on_two_lines(screen, monkeypatch, look):
+    """Tape Deck at 5 x 4: a name too wide for one line goes on two, broken at spaces, never cut while its words
+    fit; every tile keeps the same room, so the pictures stay one size. Only a word too wide gets "..."."""
+    p = Painter(screen, looks.make(look))
+    labels = ["Random", "Original", "Smoked label", "Tinted oval", "Metal window", "Clear", "White", "Red"]
+    pics = [parts.Pic(label, picture="reels") for label in labels] + [parts.Pic("Overwhelmingly")]
+    texts, pictures, real_text = [], [], p.text
+    real_pictogram = parts.pictogram
+
+    def text(x, y, words, font=None, *a, **k):
+        w = real_text(x, y, words, font, *a, **k)
+        texts.append((words, pygame.Rect(x - w // 2, y, w, p.letters(font).get_height())))
+        return w
+
+    monkeypatch.setattr(p, "text", text)
+    monkeypatch.setattr(parts, "pictogram", lambda p_, name, cx, cy, size, *a, **k: (
+        pictures.append((cy, size)), real_pictogram(p_, name, cx, cy, size, *a, **k)))
+    parts.picture_grid(p, pics, 0, cols=5, rows=4)
+    words = [w for w, _b in texts]
+    for label in labels:
+        assert label in words or any(a + " " + b == label for a, b in zip(words, words[1:])), (label, words)
+    assert not any(w.endswith("...") for w in words[:-1]) and words[-1].endswith("...")
+    assert len({size for _cy, size in pictures}) == 1  # every picture one size
+    for i, (_w, a) in enumerate(texts):
+        for _w2, b in texts[i + 1:]:
+            if a.left < b.right and b.left < a.right:
+                assert a.bottom + max(1, p.look.snap) <= b.top or b.bottom <= a.top, (a, b)
+    pictures.clear()
+    parts.picture_grid(p, pics + [parts.Pic("Shell", image=pygame.Surface((30, 20)))], 1, cols=5, rows=6)
+    assert all(size > 0 for _cy, size in pictures)  # tiles too short for a picture draw only their names
 
 
 def test_vfd_set_colour_keeps_the_glass_when_the_colour_is_the_same():
