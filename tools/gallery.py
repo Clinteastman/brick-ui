@@ -26,6 +26,7 @@ import pygame  # noqa: E402
 
 from brick_ui import (Hold, KeyboardState, Painter, dots, draw_keyboard, glass, looks, parts,  # noqa: E402
                       pictures, settings)
+from brick_ui.smooth import smoothscale  # noqa: E402
 from brick_ui.parts import Chip, Item, Pic, Row, Tile  # noqa: E402
 from brick_ui.style import (AMBER, BLUE, BOTTOM, DIM, GREEN, H, INK, LEFT, RED, RIGHT, TOP, W,  # noqa: E402
                             item_colour)
@@ -236,7 +237,7 @@ def glass_behind(size) -> pygame.Surface:
     """What the glass is in front of: a grid of lines over a picture."""
     s = pygame.Surface(size)
     s.fill((18, 22, 30))
-    s.blit(pygame.transform.smoothscale(sample_picture(GREEN), (size[0] - 40, size[1] - 60)), (20, 30))
+    s.blit(smoothscale(sample_picture(GREEN), (size[0] - 40, size[1] - 60)), (20, 30))
     for x in range(0, size[0], 20):
         s.fill((90, 110, 140), (x, 0, 2, size[1]))
     for y in range(0, size[1], 20):
@@ -293,7 +294,7 @@ def sheet(shots, cols: int, scale: float) -> pygame.Surface:
     out = pygame.Surface((cols * (w + 8) + 8, rows * (h + 8) + 8))
     out.fill((40, 40, 40))
     for i, shot in enumerate(shots):
-        out.blit(pygame.transform.smoothscale(shot, (w, h)), (8 + i % cols * (w + 8), 8 + i // cols * (h + 8)))
+        out.blit(smoothscale(shot, (w, h)), (8 + i % cols * (w + 8), 8 + i // cols * (h + 8)))
     return out
 
 
