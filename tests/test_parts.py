@@ -362,6 +362,9 @@ def test_picture_grid_names_whole_on_two_lines(screen, monkeypatch, look):
         for _w2, b in texts[i + 1:]:
             if a.left < b.right and b.left < a.right:
                 assert a.bottom + max(1, p.look.snap) <= b.top or b.bottom <= a.top, (a, b)
+    pictures.clear()
+    parts.picture_grid(p, pics + [parts.Pic("Shell", image=pygame.Surface((30, 20)))], 1, cols=5, rows=6)
+    assert all(size > 0 for _cy, size in pictures)  # tiles too short for a picture draw only their names
 
 
 def test_vfd_set_colour_keeps_the_glass_when_the_colour_is_the_same():

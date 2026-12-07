@@ -496,7 +496,9 @@ def picture_grid(p: Painter, pics: list[Pic], sel: int, cols: int = 6, rows: int
             p.rect(LINE, box, 2)
         name_y = box.bottom - pad - font.get_height() - (step if two else 0)
         art = pygame.Rect(box.x + pad, box.y + pad, box.w - 2 * pad, name_y - pad - box.y - pad)
-        if pic.image is not None:
+        if min(art.w, art.h) <= 8:  # a tile too small for a picture (many rows): only its name
+            pass
+        elif pic.image is not None:
             p.picture(pic.image, art)
         elif pic.picture:
             pictogram(p, pic.picture, art.centerx, art.centery, min(art.w, art.h) - 8, pic.colour, pic.data, on, t)
