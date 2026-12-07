@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.6.2, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.7.0, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, 
                       pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.6.2"`.
+`brick_ui.__version__` is `"0.7.0"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -414,6 +414,11 @@ Chips, items, cards:
 - `item_card(p, item, box, on)`: one item as a card.
 - `item_cards(p, items, sel, cols=2, rows=1, top=TOP, bottom=BOTTOM, first=0, total=None)`: a page of cards.
   `first` and `total` as for `item_rows`; the window should hold `sel`'s page.
+- `Pic(label, image=None, picture="", colour=AMBER, data=None)`: one tile of a picture grid.
+- `picture_grid(p, pics, sel, cols=6, rows=3, top=TOP, bottom=BOTTOM, t=0.0)`: a page of pictures with their names
+  under them, the chosen one edged in its colour; "1 of 3" with more than one page.
+- `grid_move(sel, n, cols, button)`: where `sel` goes for "left", "right", "up" or "down" in a grid of `n`, `cols`
+  across.
 
 The first screen:
 

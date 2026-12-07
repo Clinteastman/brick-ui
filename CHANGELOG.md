@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 (December 2026)
+
+- **A grid of pictures to pick from** (Tape Deck's tape picker): `parts.Pic(label, image=None, picture="",
+  colour=AMBER, data=None)` and `parts.picture_grid(p, pics, sel, cols=6, rows=3, top=TOP, bottom=BOTTOM, t=0.0)`.
+  Each tile is a picture (true colours) or a line picture, its name small under it; the chosen tile is edged in
+  its colour; "1 of 3" bottom right when there is more than one page. `parts.grid_move(sel, n, cols, button)`
+  moves the choice with the D-pad. New gallery shot: `grid`.
+
 ## 0.6.2 (December 2026)
 
 - **A bigger, clearer VFD mesh, and a MESH setting** (Chris on the Brick: the 3 px hex mesh was hard to see).
