@@ -26,7 +26,7 @@ import pygame  # noqa: E402
 
 from brick_ui import (Hold, KeyboardState, Painter, dots, draw_keyboard, glass, looks, parts,  # noqa: E402
                       pictures, settings)
-from brick_ui.parts import Chip, Item, Row, Tile  # noqa: E402
+from brick_ui.parts import Chip, Item, Pic, Row, Tile  # noqa: E402
 from brick_ui.style import (AMBER, BLUE, BOTTOM, DIM, GREEN, H, INK, LEFT, RED, RIGHT, TOP, W,  # noqa: E402
                             item_colour)
 
@@ -119,6 +119,29 @@ def scene_cards(p: Painter) -> None:
     p.header("Discover", right="201 firmwares")
     parts.item_cards(p, items(), 0)
     p.footer([("a", "Open"), ("x", "List"), ("b", "Back")])
+
+
+def shell(colour) -> pygame.Surface:
+    """A made-up cassette shell for the grid shot: a body, a label and two reels."""
+    s = pygame.Surface((300, 190))
+    s.fill((24, 24, 28))
+    pygame.draw.rect(s, colour, (8, 8, 284, 174), border_radius=12)
+    pygame.draw.rect(s, (235, 230, 215), (34, 26, 232, 70))
+    for x in (100, 200):
+        pygame.draw.circle(s, (30, 30, 30), (x, 128), 26)
+        pygame.draw.circle(s, (200, 200, 200), (x, 128), 10)
+    return s
+
+
+def scene_grid(p: Painter) -> None:
+    p.header("Tape", right="18 tapes")
+    colours = [(200, 60, 50), (40, 110, 190), (230, 190, 60), (60, 150, 90), (150, 80, 170), (230, 120, 40)]
+    pics = [Pic("Random", picture="refresh"), Pic("Original", picture="reels")]
+    pics += [Pic(name, image=shell(colours[i % 6])) for i, name in enumerate(
+        ["Ferro", "Chrome", "Metal", "Red", "Blue", "Gold", "Clear", "Black", "Mint", "Rose", "Steel", "Sun",
+         "Night", "Sky", "Moss", "Plum"])]
+    parts.picture_grid(p, pics, 3, cols=4, rows=2)
+    p.footer([("a", "Pick"), ("b", "Back")])
 
 
 def scene_keyboard(p: Painter) -> None:
@@ -247,7 +270,7 @@ def scene_glass(p: Painter) -> None:
 
 SCENES = {"home": scene_home, "list": scene_list, "settings": scene_settings, "display": scene_display,
           "menu": scene_menu, "question": scene_question, "toast": scene_toast, "items": scene_items,
-          "cards": scene_cards, "keyboard": scene_keyboard, "confirm": scene_confirm, "work": scene_work,
+          "cards": scene_cards, "grid": scene_grid, "keyboard": scene_keyboard, "confirm": scene_confirm, "work": scene_work,
           "pictures": scene_pictures, "readouts": scene_readouts,
           "glass": scene_glass}
 SHEET_COLS = 4

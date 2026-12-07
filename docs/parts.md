@@ -7,7 +7,7 @@ every look. Text is placed by its top.
 Pictures of every part, in every look, are in [`gallery/`](../gallery/): for example
 [list](../gallery/plain/list.png), [settings](../gallery/plain/settings.png), [menu](../gallery/plain/menu.png),
 [question](../gallery/plain/question.png), [toast](../gallery/plain/toast.png),
-[items](../gallery/plain/items.png), [cards](../gallery/plain/cards.png), [home](../gallery/plain/home.png),
+[items](../gallery/plain/items.png), [cards](../gallery/plain/cards.png), [grid](../gallery/plain/grid.png), [home](../gallery/plain/home.png),
 [keyboard](../gallery/plain/keyboard.png), [confirm](../gallery/plain/confirm.png) and
 [work](../gallery/plain/work.png).
 
@@ -73,6 +73,16 @@ all)`, so you can scroll with `first`.
 - `parts.item_row`, `parts.item_card` and `parts.thumb` draw one of each.
 
 An item's picture is shown in true colours, on top of the look (see [pictures.md](pictures.md)).
+
+## A grid of pictures to pick from
+
+- `Pic(label, image=None, picture="", colour=AMBER, data=None)`: one tile. `image` is a PIL image or pygame
+  surface, fitted to the tile in true colours; with none, the line picture named `picture` is drawn.
+- `parts.picture_grid(p, pics, sel, cols=6, rows=3, top=TOP, bottom=BOTTOM, t=0.0)`: the tiles a page at a time,
+  each name small under its picture, the chosen tile edged in its colour. "1 of 3" bottom right when there is
+  more than one page.
+- `parts.grid_move(sel, n, cols, button)`: the new `sel` for "left", "right", "up" or "down". Left and right step
+  one tile and go on round the ends of rows; up and down move a row and stop at the first and last tile.
 
 ## The first screen
 

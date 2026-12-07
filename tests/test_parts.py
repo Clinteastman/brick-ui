@@ -293,6 +293,47 @@ def test_item_card_lines_never_touch(screen, monkeypatch, look):
                 assert a.bottom + gap <= b.top or b.bottom + gap <= a.top, (a, b)
 
 
+def test_grid_move():
+    m = parts.grid_move
+    assert [m(0, 18, 6, b) for b in ("left", "right", "up", "down", "a")] == [0, 1, 0, 6, 0]
+    assert m(5, 18, 6, "right") == 6 and m(6, 18, 6, "left") == 5  # on round the end of a row
+    assert m(17, 18, 6, "right") == 17 and m(14, 18, 6, "down") == 14  # no further than the last tile
+    assert m(9, 14, 6, "down") == 13  # the last row is short: down goes to its last tile
+    assert m(13, 14, 6, "down") == 13 and m(12, 14, 6, "up") == 6
+    assert m(30, 18, 6, "left") == 16 and m(0, 0, 6, "down") == 0
+
+
+@pytest.mark.parametrize("look", looks.READY)
+def test_picture_grid_pages_and_names_fit(screen, monkeypatch, look):
+    """Tape Deck's tape picker: 18 tiles, 8 a page. Names fit their tile, pictures sit above them, and the page
+    count shows only with more than one page."""
+    p = Painter(screen, looks.make(look))
+    shell = pygame.Surface((300, 190))
+    shell.fill((180, 120, 40))
+    pics = [parts.Pic("Random", picture="refresh"), parts.Pic("Original", picture="reels")]
+    pics += [parts.Pic("Shell number %d with a long name" % i, image=shell) for i in range(16)]
+    texts, real_text = [], p.text
+
+    def text(x, y, words, font=None, *a, **k):
+        w = real_text(x, y, words, font, *a, **k)
+        texts.append((words, pygame.Rect(x - (w // 2 if k.get("centre") else 0), y, w,
+                                         p.letters(font).get_height())))
+        return w
+
+    monkeypatch.setattr(p, "text", text)
+    parts.picture_grid(p, pics, 9, cols=4, rows=2)
+    names = texts[:-1]
+    assert len(names) == 8 and texts[-1][0] == "2 of 3"
+    cw = (RIGHT - LEFT - 16 * 3) // 4
+    for words, box in names:
+        assert box.w <= cw and LEFT <= box.left and box.right <= RIGHT
+    assert all(box.bottom <= style.BOTTOM - 30 for _w, box in names)  # clear of the page count
+    texts.clear()
+    parts.picture_grid(p, pics[:6], 2, cols=6, rows=3)
+    assert len(texts) == 6 and not any(" of " in w for w, _b in texts)
+    parts.picture_grid(p, [], 0)
+
+
 def test_vfd_set_colour_keeps_the_glass_when_the_colour_is_the_same():
     look = looks.make("vfd")
     look.prepare((W, H))

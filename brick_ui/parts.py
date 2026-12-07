@@ -452,6 +452,72 @@ def item_cards(p: Painter, items: list[Item], sel: int, cols: int = 2, rows: int
            right=True)
 
 
+# ------------------------------------------------------------------------------------ picture grid ---
+@dataclass
+class Pic:
+    """One tile of a picture grid: its name and a picture (a PIL image or pygame surface) or, with none, a line
+    picture by name (pictures.PICTURES)."""
+    label: str
+    image: object = None
+    picture: str = ""
+    colour: tuple = AMBER  # the chosen tile's edge and name
+    data: object = None  # given to the line picture
+
+
+def picture_grid(p: Painter, pics: list[Pic], sel: int, cols: int = 6, rows: int = 3, top: int = TOP,
+                 bottom: int = BOTTOM, t: float = 0.0) -> None:
+    """Pictures in a grid, a page at a time, each with its name small under it: pick one (Tape Deck's tapes).
+    The chosen tile is edged in its colour, its name bright; the rest are edged in LINE, names dim. "1 of 2"
+    pages bottom right when there is more than one page. Move sel with grid_move()."""
+    n = len(pics)
+    if not n:
+        return
+    sel = max(0, min(sel, n - 1))
+    per = max(1, cols * rows)
+    page = sel // per * per
+    gap = 16
+    cw = (RIGHT - LEFT - gap * (cols - 1)) // cols
+    ch = (bottom - 30 - top) // rows
+    font = p.letters(p.small)
+    pad = max(8, 2 * p.look.snap)  # on a dot grid, two dots clear of the edge
+    for i in range(page, min(page + per, n)):
+        k, pic = i - page, pics[i]
+        on = i == sel
+        box = pygame.Rect(LEFT + (k % cols) * (cw + gap), top + (k // cols) * ch, cw, ch - gap)
+        if on:
+            p.chosen(box, pic.colour, 3, rest=LINE, bar=False)
+        else:
+            p.rect(LINE, box, 2)
+        name_y = box.bottom - pad - font.get_height()
+        art = pygame.Rect(box.x + pad, box.y + pad, box.w - 2 * pad, name_y - pad - box.y - pad)
+        if pic.image is not None:
+            p.picture(pic.image, art)
+        elif pic.picture:
+            pictogram(p, pic.picture, art.centerx, art.centery, min(art.w, art.h) - 8, pic.colour, pic.data, on, t)
+        p.text(box.centerx, name_y, p.fit(pic.label, box.w - 2 * pad, font), font, pic.colour if on else DIM,
+               centre=True)
+    pages = (n + per - 1) // per
+    if pages > 1:
+        p.text(RIGHT, clear_of_foot(p, bottom - 14, p.small), "%d of %d" % (page // per + 1, pages), p.small, DIM,
+               right=True)
+
+
+def grid_move(sel: int, n: int, cols: int, button: str) -> int:
+    """Where sel goes in a grid of n tiles, cols across, for "left", "right", "up" or "down" (other buttons leave
+    it). Left and right step one tile, on to the row before or after at the ends of a row; up and down a row, and
+    no further than the first or last tile. Pages follow sel (picture_grid draws sel's page)."""
+    if n <= 0:
+        return 0
+    sel = max(0, min(sel, n - 1))
+    step = {"left": -1, "right": 1, "up": -max(1, cols), "down": max(1, cols)}.get(button, 0)
+    if step in (-1, 1):
+        return max(0, min(n - 1, sel + step))
+    to = sel + step
+    if to < 0 or to >= n:  # no row there: down to the last tile if it is on a row below, else stay
+        return n - 1 if step > 0 and (n - 1) // max(1, cols) > sel // max(1, cols) else sel
+    return to
+
+
 # ------------------------------------------------------------------------------------ first screen ---
 @dataclass
 class Tile:
