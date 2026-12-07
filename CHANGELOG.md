@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2 (December 2026)
+
+- **A crash with 1-pixel pictures**: `pygame.transform.smoothscale` can read past the end of a picture 1 pixel
+  high (Tape Deck crashed on the Brick with a 1 x 1 cover). New `brick_ui.smooth.smoothscale(surface, size,
+  dest=None)` stretches a picture under 2 px either way to at least 2 x 2 with plain scale first, then
+  smoothscales. All 22 calls in brick-ui (and the gallery tool's 2) use it, and a test fails on any direct call.
+
 ## 0.7.1 (December 2026)
 
 - `parts.picture_grid`: a name too wide for its tile goes on two lines, broken at spaces, instead of being cut

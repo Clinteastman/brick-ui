@@ -1,6 +1,6 @@
 # API reference
 
-Every public function and class in brick-ui 0.7.1, by module. Arguments with a default are optional. Colours are
+Every public function and class in brick-ui 0.7.2, by module. Arguments with a default are optional. Colours are
 `(r, g, b)` tuples; draw with the house palette from `brick_ui.style`. Rects are anything `pygame.Rect()` takes.
 
 In the examples, `p` is a `Painter`, `look` a look, `display` a `settings.Settings`.
@@ -10,7 +10,7 @@ from brick_ui import (Hold, KeyboardState, LivePicture, Painter, draw_keyboard, 
                       pacer, parts, pictures, pixelfont, settings, style)
 ```
 
-`brick_ui.__version__` is `"0.7.1"`.
+`brick_ui.__version__` is `"0.7.2"`.
 
 Contents: [painter](#brick_uipainter), [looks](#brick_uilooks), [settings](#brick_uisettings),
 [parts](#brick_uiparts), [inputs](#brick_uiinputs), [hold](#brick_uihold), [keyboard](#brick_uikeyboard),
@@ -154,6 +154,12 @@ Helpers for parts of the screen (rects), used by partial finishes and texture up
   by `by` px. `scaled(r, k)`: `r` in a layer `k` times smaller.
 - `up(small, n, at, area)`: part `area` of `small` grown `n` times smoothly, small pixel `i` landing on big pixel
   `at + n * i`. Any part comes out exactly as the same part of the whole grown at once.
+
+## brick_ui.smooth
+
+- `smoothscale(surface, size, dest=None)`: `pygame.transform.smoothscale`, safe with pictures 1 pixel wide or
+  high (pygame's can read past the end of a 1-pixel-high picture; on the Brick a 1 x 1 cover crashed). Such a
+  picture is stretched to 2 x 2 or more with plain scale first. brick-ui calls only this; apps should too.
 
 ## brick_ui.screen
 
